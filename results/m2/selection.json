@@ -1,3 +1,4 @@
 {
- "rq1_chunking": "struct-256"
+ "rq1_chunking": "struct-256",
+ "rq2_sparse": "bm25-lemma"
 }
