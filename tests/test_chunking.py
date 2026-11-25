@@ -109,3 +109,37 @@ def test_struct_keeps_text_when_tokens_carry_a_leading_space():
     covered = {i for s in spans for i in range(s.start, s.end)}
     assert all(i in covered for i, ch in enumerate(text) if not ch.isspace())
     assert text[spans[1].start:spans[1].end].startswith("== Baş")
+
+
+def test_struct_counts_the_whitespace_tokens_between_sentences():
+    # Review (M2 T1–T5) MEDIUM 1: Qwen emits whitespace tokens between sentences; packing must count the packed
+    # range, not the sum of sentences. Here every space is a token: "A b." = 3, gap = 1, "C d." = 3.
+    text = "A b. C d."
+    offsets = [m.span() for m in re.finditer(r"\S+|\s", text)]
+    spans = struct_chunks(D, text, offsets, n=6)
+    assert [text[s.start:s.end] for s in spans] == ["A b.", "C d."]  # packed would be 7 tokens > 6
+
+
+def test_long_equals_fragment_is_not_a_heading():
+    # Review LOW: math like "= ∑ ... =" spanning hundreds of characters matched as a level-1 heading.
+    text = "Bir. = " + "x" * 150 + " = İki. == Baş == Üç."
+    from trrag.chunking import HEADING
+
+    assert [m.group() for m in HEADING.finditer(text)] == ["== Baş =="]
+
+
+@pytest.mark.slow
+def test_real_corpus_struct_chunks_stay_within_n_tokens():
+    from trrag.data.corpus import RAGTURK_DIR, load_ragturk
+    from trrag.eval.tokens import QWEN_TOKENIZER, qwen_token_offsets
+
+    if not (RAGTURK_DIR.exists() and QWEN_TOKENIZER.exists()):
+        pytest.skip("run scripts/download_data.py")
+    docs, _, _ = load_ragturk()
+    offsets = qwen_token_offsets()
+    for doc in list(docs.values())[:300]:
+        offs = offsets(doc.text)
+        for n in (256, 512):
+            for s in struct_chunks(doc.doc_id, doc.text, offs, n):
+                k = sum(1 for a, b in offs if b > s.start and a < s.end)
+                assert k <= n, (doc.doc_id, n, k)

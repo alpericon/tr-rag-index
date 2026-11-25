@@ -65,8 +65,8 @@ def test_dense_cache_is_reused_and_keyed_by_spans(tmp_path):
     DenseIndex(enc, SPANS, TEXTS, cache_dir=tmp_path)
     DenseIndex(enc, SPANS, TEXTS, cache_dir=tmp_path)
     assert [c for c in enc.calls if c[0] == "doc"] == [("doc", 3)]  # encoded once
-    assert cache_key(enc, SPANS) != cache_key(enc, SPANS[:2])
-    assert cache_key(enc, SPANS) != cache_key(enc, [Span("d", 0, 11), *SPANS[1:]])
+    assert cache_key(enc, SPANS, TEXTS) != cache_key(enc, SPANS[:2], TEXTS[:2])
+    assert cache_key(enc, SPANS, TEXTS) != cache_key(enc, [Span("d", 0, 11), *SPANS[1:]], TEXTS)
 
 
 def test_rrf_matches_hand_computation():
@@ -76,3 +76,29 @@ def test_rrf_matches_hand_computation():
 
 def test_rrf_handles_items_missing_from_one_ranking():
     assert rrf([[0, 1], [2]], k=60) == [0, 2, 1]  # 0 and 2 tie at 1/61; tie broken by first appearance
+
+
+def test_cache_key_covers_texts_and_encoder_settings():
+    # Review (M2 T1–T5) MEDIUM 2: same spans with other texts (M4 contextual retrieval) or another revision /
+    # prefix must not reuse stale embeddings.
+    enc = FakeEncoder()
+    assert cache_key(enc, SPANS, TEXTS) != cache_key(enc, SPANS, ["x", *TEXTS[1:]])
+    other = FakeEncoder()
+    other.signature = {"revision": "abc", "doc_prefix": "passage: "}
+    assert cache_key(enc, SPANS, TEXTS) != cache_key(other, SPANS, TEXTS)
+
+
+def test_first_run_and_cached_run_search_identical_fp16_embeddings(tmp_path):
+    first = DenseIndex(FakeEncoder(), SPANS, TEXTS, cache_dir=tmp_path)
+    second = DenseIndex(FakeEncoder(), SPANS, TEXTS, cache_dir=tmp_path)
+    assert np.array_equal(first.emb, second.emb)
+    assert not list(tmp_path.rglob("*.tmp*"))  # written atomically, no temp file left behind
+
+
+def test_model_registry_matches_model_cards():
+    from trrag.retrieval.dense import MODELS
+
+    assert MODELS["newmindai/Mursit-Large-TR-Retrieval"]["max_tokens"] == 2048  # ModernBERT, 2048 positions
+    assert MODELS["trmteb/turkish-embedding-model"]["max_tokens"] == 512
+    assert MODELS["intfloat/multilingual-e5-large"]["max_tokens"] == 512
+    assert all(len(m["revision"]) == 40 for m in MODELS.values())  # every model pinned to a full commit

@@ -35,9 +35,12 @@ def test_lemmatizer_caches_each_word_form_once():
     assert calls == ["evler", "gitti", "xyz"]
 
 
-def test_lemma_choice_is_deterministic():
+def test_lemma_choice_is_the_longest_option():
+    # Review (M2 T1–T5) MEDIUM 3: the shortest lemma over-conflates (türkiye -> türki, yazdı -> yaz).
     lem = Lemmatizer(lambda w: ["yüzyıl", "yüz", "Yüz"])
-    assert lem("yüzyılda") == ["yüz"]  # lowercase, dedupe, then shortest, then alphabetical
+    assert lem("yüzyılda") == ["yüzyıl"]  # lowercase, dedupe, then longest, then alphabetical
+    lem = Lemmatizer(lambda w: ["yaz", "yazmak"])
+    assert lem("yazdı") == ["yazmak"]
 
 
 def test_unknown_analyzer_name():

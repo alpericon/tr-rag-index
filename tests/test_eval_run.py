@@ -89,6 +89,8 @@ def test_assert_dev_only_rejects_test_questions():
     assert_dev_only(["d#q0", "d#q1"], split)
     with pytest.raises(ValueError, match="e#q0"):
         assert_dev_only(["d#q0", "e#q0"], split)
+    with pytest.raises(ValueError, match="zz#q0"):  # review LOW: unknown docs are not dev either
+        assert_dev_only(["zz#q0"], split)
 
 
 def test_evaluate_records_secondary_budgets():
