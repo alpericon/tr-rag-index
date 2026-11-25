@@ -39,6 +39,7 @@ class Question:
     answer: str
     category: str
     gold: tuple[Span, ...]
+    answer_spans: tuple[Span, ...] = ()  # exact occurrences of the stripped answer inside the gold
 
 
 def merge_spans(spans) -> tuple[Span, ...]:
