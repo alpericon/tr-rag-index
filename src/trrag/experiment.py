@@ -70,3 +70,21 @@ def paired_compare(a: Sequence[dict], b: Sequence[dict], metric: str) -> dict:
     wins = sum(1 for x, y in pairs if x and not y)
     losses = sum(1 for x, y in pairs if y and not x)
     return {"n": len(pairs), "wins": wins, "losses": losses, "p": mcnemar_exact(wins, losses)}
+
+
+def lexical_overlap(question: str, gold_text: str) -> float:
+    """Jaccard overlap of Turkish-lowercased word sets (design §4 validity threat: BM25 vs LLM-written questions)."""
+    from trrag.text import words
+
+    q, g = set(words(question)), set(words(gold_text))
+    return len(q & g) / len(q | g) if q | g else 0.0
+
+
+def pick_best(summaries: Mapping[str, dict], candidates: Sequence[str], metric: str) -> str:
+    """Highest ALL-questions `metric`; ties go to the candidate listed first (the simpler / reference one)."""
+    return max(candidates, key=lambda c: (summaries[c]["ALL"][metric], -candidates.index(c)))
+
+
+def parse_hybrid(name: str) -> list[str] | None:
+    """'hybrid:a+b' -> ['a', 'b'] (RRF of the two rankings); anything else -> None."""
+    return name.removeprefix("hybrid:").split("+") if name.startswith("hybrid:") else None
