@@ -84,6 +84,15 @@ def test_unknown_chunk_id_raises():
         load_article(FIX / "bad_chunk_id.json")
 
 
+def test_whitespace_only_content_raises_instead_of_inverting():
+    # Review finding 2: strip-equality holds for whitespace-only content, and narrowing would invert the span.
+    from trrag.data.ragturk import _normalize
+
+    chunk = {"id": "c9", "start_char": "3", "end_char": "11", "content": " \n"}
+    with pytest.raises(ValueError, match="c9"):
+        _normalize("abc   \n\n   def", chunk)
+
+
 def test_content_mismatch_raises():
     with pytest.raises(ValueError, match="c0001"):
         load_article(FIX / "mismatch.json")
