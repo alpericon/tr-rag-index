@@ -35,18 +35,16 @@ def random_within_doc(spans: Sequence[Span], questions: Sequence[Question], seed
     by_doc = defaultdict(list)
     for i, s in enumerate(spans):
         by_doc[s.doc_id].append(i)
-    rng = random.Random(seed)
     out = {}
     for q in questions:
         ids = list(by_doc[q.doc_id])
-        rng.shuffle(ids)
+        random.Random(f"{seed}:{q.qid}").shuffle(ids)  # per-question seed: independent of question order
         out[q.qid] = ids
     return out
 
 
 def random_corpus(spans: Sequence[Span], questions: Sequence[Question], seed: int, k: int) -> dict[str, list[int]]:
-    rng = random.Random(seed)
-    return {q.qid: rng.sample(range(len(spans)), k) for q in questions}
+    return {q.qid: random.Random(f"{seed}:{q.qid}").sample(range(len(spans)), k) for q in questions}
 
 
 def pick_rq1(summaries: Mapping[tuple[str, str], dict], retrievers: Sequence[str]) -> str:

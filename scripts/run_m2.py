@@ -79,9 +79,12 @@ def load_dev():
 
 
 def doc_offsets(docs):
-    """Qwen3 token offsets of every document, cached (keyed by the tokenizer file's size and mtime)."""
+    """Qwen3 token offsets of every document, cached (keyed by the tokenizer file and a hash of the corpus)."""
+    import hashlib
+
     stat = QWEN_TOKENIZER.stat()
-    path = CACHE / f"doc_offsets_{stat.st_size}_{int(stat.st_mtime)}.pkl"
+    corpus = hashlib.sha256("\x00".join(f"{d}\x01{doc.text}" for d, doc in sorted(docs.items())).encode()).hexdigest()
+    path = CACHE / f"doc_offsets_{stat.st_size}_{int(stat.st_mtime)}_{corpus[:12]}.pkl"
     if path.exists():
         return pickle.loads(path.read_bytes())
     tok = qwen_token_offsets()
@@ -162,6 +165,12 @@ def slug(retriever):
     return retriever.replace("/", "__").replace(":", "_").replace("+", "_and_")
 
 
+def result_paths(out_dir, chunking, retriever):
+    """(jsonl, summary) paths. Built by appending, never with_suffix: model ids contain dots (Qwen3-...-0.6B)."""
+    stem = f"{chunking}__{slug(retriever)}"
+    return out_dir / f"{stem}.jsonl", out_dir / f"{stem}.summary.json"
+
+
 def run_grid(rq, chunkings, retrievers, limit):
     docs, by_doc, dev = load_dev()
     if limit:
@@ -180,8 +189,8 @@ def run_grid(rq, chunkings, retrievers, limit):
             t0 = time.time()
             rankings, extra = rank(retriever, spans, texts, dev, memo)
             records = evaluate(dev, spans, rankings, texts_by_doc, tok)
-            stem = out_dir / f"{name}__{slug(retriever)}"
-            with stem.with_name(stem.name + ".jsonl").open("w", encoding="utf-8", newline="\n") as f:
+            jsonl_path, summary_path = result_paths(out_dir, name, retriever)
+            with jsonl_path.open("w", encoding="utf-8", newline="\n") as f:
                 for r in records:
                     f.write(json.dumps(r, ensure_ascii=False) + "\n")
             summary = summarize(records)
@@ -193,7 +202,7 @@ def run_grid(rq, chunkings, retrievers, limit):
                 "limit": limit,
                 **extra,
             }
-            stem.with_name(stem.name + ".summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8", newline="\n")
+            summary_path.write_text(json.dumps(summary, indent=1), encoding="utf-8", newline="\n")
             a = summary["ALL"]
             print(f"  {retriever:45s} hit@512 {a['hit']:6}  answer@512 {a['answer_in_context']}  "
                   f"({summary['meta']['seconds']} s)", flush=True)
