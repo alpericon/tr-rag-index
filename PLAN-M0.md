@@ -1,6 +1,7 @@
 # M0 planı: repo, veri ve gold-span değerlendirme altyapısı
 
-**Durum: ONAY BEKLİYOR.** Tasarım: [docs/design.md](docs/design.md) (onaylı, 2026-11-25).
+**Durum: ONAYLANDI 2026-11-25, uygulandı. Plandan sapmalar sonda "Sonuç" bölümünde.** Tasarım:
+[docs/design.md](docs/design.md) (onaylı, 2026-11-25).
 
 ## Neden
 
@@ -132,3 +133,17 @@ Mevzuat parser'ı ve soruları (M1), embedding/BM25/reranker koşuları (M2+), G
 
 Yarım gün ile bir gün arası. Uzun süren tek adım indirme olabilir: 2.790 küçük dosya, toplam büyük ihtimalle
 <100 MB.
+
+## Sonuç (2026-11-25)
+
+- T1–T6 plana uygun tamamlandı. 30 test geçiyor. Rapor: [results/m0_data_report.md](results/m0_data_report.md).
+- **Yanlış çıkan tahmin:** "Çok chunk'lı gold'lar overlap yüzünden" tahmini tutmadı. Gerçek yapı şu: her
+  makalenin 1. sorusu factual ve tek chunk'lı, 2. sorusu çoğunlukla interpretation ve 2–3 **ardışık** chunk'lı.
+  Bu chunk'ların arasında yalnızca whitespace ya da bölüm başlığı var.
+- **Metrik kararı (T7, Alper onayladı, seçenek A):** Sorunun gold span'ları tek bir grup olarak sayılır;
+  Hit@B = toplam gold karakterlerin en az %50'si bağlamda. Ana değer B=1024. Ayrıntı tasarım §4'te.
+  - İlk uygulamada boşluklar regex ile bölgeye katılıyordu. Bu yaklaşım iki sağlama vakasında başarısız oldu,
+    bu yüzden metrik tarafında toplama yöntemine geçildi.
+- **Süreç notu:** Bir `(green)` commit'i başarısız bir testle atıldı. Sebep, `pytest | tail` zincirinde çıkış
+  kodunun kaybolmasıydı. Bir sonraki commit testi düzeltti. Bundan sonra commit'ler yalnızca pytest'in kendi
+  çıkış koduna bağlanacak.

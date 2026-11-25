@@ -84,6 +84,7 @@ def main() -> None:
             for cat in ("ALL", "FACTUAL", "INTERPRETATION"):
                 sub = [rs[q.qid] for q in questions if cat == "ALL" or q.category == cat]
                 out[f"{label}/{cat}"] = {
+                    "hit": rate(sub, "hit"),
                     "hit_all": rate(sub, "hit_all"),
                     "hit_any": rate(sub, "hit_any"),
                     "span_recall": round(100 * statistics.fmean(r.span_recall for r in sub), 2),
@@ -100,8 +101,8 @@ def main() -> None:
         for seed in RANDOM_SEEDS:
             rng = random.Random(seed)
             rs = [coverage_at_budget(rng.sample(spans, RANDOM_K), q.gold, b, texts, offsets) for q in questions]
-            per_seed.append(rate(rs, "hit_all"))
-        floor[str(b)] = {"hit_all_mean": round(statistics.fmean(per_seed), 3), "per_seed": per_seed}
+            per_seed.append(rate(rs, "hit"))
+        floor[str(b)] = {"hit_mean": round(statistics.fmean(per_seed), 3), "per_seed": per_seed}
     report["random_floor"] = floor
 
     out_dir = ROOT / "results"
@@ -145,16 +146,20 @@ def to_markdown(r) -> str:
         "",
         "## Oracle and floor (% of all questions)",
         "",
-        "| Ranking | Budget | Questions | hit_all | hit_any | span_recall |",
-        "|---|---|---|---|---|---|",
+        "`hit` is the primary metric (design §4, option A): >= 50% of the question's gold characters, pooled.",
+        "",
+        "| Ranking | Budget | Questions | **hit** | hit_all | hit_any | span_recall |",
+        "|---|---|---|---|---|---|---|",
     ]
     for name, by_b in r["oracle"].items():
         for key, m in by_b.items():
             b, cat = key.split("/")
-            lines.append(f"| {name} | {b} | {cat} | {m['hit_all']} | {m['hit_any']} | {m['span_recall']} |")
-    lines += ["", "| Random (64 chunks, 5 seeds) | Budget | hit_all mean | per seed |", "|---|---|---|---|"]
+            lines.append(
+                f"| {name} | {b} | {cat} | **{m['hit']}** | {m['hit_all']} | {m['hit_any']} | {m['span_recall']} |"
+            )
+    lines += ["", "| Random (64 chunks, 5 seeds) | Budget | hit mean | per seed |", "|---|---|---|---|"]
     for b, m in r["random_floor"].items():
-        lines.append(f"| random | {b} | {m['hit_all_mean']} | {m['per_seed']} |")
+        lines.append(f"| random | {b} | {m['hit_mean']} | {m['per_seed']} |")
     return "\n".join(lines) + "\n"
 
 

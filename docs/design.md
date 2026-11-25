@@ -74,17 +74,19 @@ büyük chunk daha çok metin taşır. Bu yüzden ana metrik sabit bir **bağlam
 **DONDURULDU 2026-11-25 (seçenek A, Alper onayladı).** Bu karar M0 veri raporuna dayanıyor
 ([results/m0_data_report.md](../results/m0_data_report.md)) ve hiçbir retrieval sonucu görülmeden verildi.
 
-- **Gold bölge:** Bir sorunun ilgili chunk'larının karakter span'ları birleştirilir. Birleştirme iki durumda
-  yapılır: span'lar örtüşüyor ya da bitişikse, veya aralarında yalnızca boşluk ya da wiki bölüm başlığı
-  (`== X ==`) varsa (`trrag.data.ragturk.EMPTY_GAP`).
-  - Gerekçe: Çok chunk'lı gold'ların hepsi 2–3 ardışık chunk. Aralarındaki 2.894 boşluğun 2.531'i yalnızca
-    whitespace, 363'ü yalnızca başlık. Ayrı bölgeler RAGTurk'ün chunk'lama biçiminden kaynaklanıyor.
-  - Sonuç olarak her soru tek bir bölgeye dayanıyor, bu yüzden hit_all ile hit_any aynı.
+- **Gold:** Bir sorunun ilgili chunk'larının karakter span'ları alınır. Örtüşen ya da bitişik olanlar
+  birleştirilir. Chunk'lar arasındaki boşluk ya da başlık metni gold'a **dahil edilmez**.
 - **Hit@B (ana metrik):** Sıralı span'lar B Qwen3 token'ı dolana kadar alınır; bütçeyi aşan span token
-  sınırında kesilir. Soru başarılı sayılır, eğer gold bölgenin **en az %50'si** bağlamda yer alıyorsa.
-  - **Ana değer B=1024.** İkincil değerler B=512 ve B=2048.
-  - Oracle tavanı: B=512'de %99.8, B=1024 ve B=2048'de %100.
-- **Yardımcı metrikler:** Span recall@B (sürekli değer). Chunking'in sabit olduğu RQ'larda (RQ2, RQ3, RQ5)
+  sınırında kesilir. Soru başarılı sayılır, eğer sorunun **tüm gold karakterlerinin toplamının en az %50'si**
+  bağlamda yer alıyorsa. Bu, soru başına tek bir ölçü demek (`CoverageResult.hit`).
+  - Gerekçe: Çok chunk'lı gold'ların hepsi 2–3 ardışık chunk. Aralarındaki 2.894 boşluğun 2.531'i yalnızca
+    whitespace, 363'ü yalnızca başlık. Yani ayrı bölgeler RAGTurk'ün chunk'lama biçiminden kaynaklanıyor ve
+    tek bir kanıt grubu olarak sayılmalılar.
+  - İlk uygulamada boşluklar bölgeye katılıyordu ve iki sağlama vakası başarısız oldu (`= X =` biçiminde tek
+    `=`'li başlık; 120 karakterlik başlık bloğu yüzünden gold chunk'ların kendisinin yalnızca %47.6 kapsaması).
+    Toplamı tek grup olarak almak aynı niyeti regex'e ihtiyaç duymadan karşılıyor.
+  - **Ana değer B=1024.** İkincil değerler B=512 ve B=2048. Oracle tavanları M0 raporunda.
+- **Yardımcı metrikler:** hit_all ve hit_any (bölge bazında ≥%50), span recall@B (sürekli değer). Chunking'in sabit olduğu RQ'larda (RQ2, RQ3, RQ5)
   standart nDCG@10 ve MRR.
 - **Her sonuç ayrıca kategoriye göre raporlanır.** Factual sorular (makalenin 1. sorusu) tek chunk'a,
   interpretation soruları (2. soru) 2–3 ardışık chunk'a dayanıyor; yapısal olarak farklılar.
