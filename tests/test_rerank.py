@@ -45,3 +45,18 @@ def test_registry_pinned_to_full_commits():
     assert len(RERANKERS) == 5
     assert all(len(m["revision"]) == 40 for m in RERANKERS.values())
     assert RERANKERS["cross-encoder/ms-marco-MiniLM-L12-v2"]["max_tokens"] == 512
+
+
+def test_scorer_returning_too_few_scores_fails_loudly():
+    # M3 T4 review LOW: zip() silently dropped candidates.
+    class Short:
+        def score(self, pairs):
+            return [1.0] * (len(pairs) - 1)
+
+    with pytest.raises(ValueError):
+        rerank({"q1": [0, 1, 2, 3]}, {"q1": "q"}, TEXTS, Short(), top_n=3)
+
+
+def test_every_reranker_capped_at_512_tokens():
+    # M3 T4 review MEDIUM: PLAN-M3 fixes reranker input at 512 tokens.
+    assert {m["max_tokens"] for m in RERANKERS.values()} == {512}
