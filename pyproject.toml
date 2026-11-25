@@ -34,3 +34,4 @@ packages = ["src/trrag"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: loads a real model or lexicon (seconds)"]
