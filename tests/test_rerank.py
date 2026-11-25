@@ -1,0 +1,47 @@
+"""Reranking (PLAN-M3 T1), with a fake scorer."""
+import pytest
+
+from trrag.retrieval.rerank import RERANKERS, rerank
+
+TEXTS = ["alfa", "beta", "gama", "delta", "epsilon"]
+
+
+class FakeScorer:
+    """Scores a pair by the given table (query, text) -> score; records every call."""
+
+    def __init__(self, table):
+        self.table = table
+        self.calls = []
+
+    def score(self, pairs):
+        self.calls.append(list(pairs))
+        return [self.table.get(p, 0.0) for p in pairs]
+
+
+def test_top_n_reordered_tail_kept():
+    scorer = FakeScorer({("q", "gama"): 3.0, ("q", "alfa"): 1.0, ("q", "beta"): 2.0})
+    out = rerank({"q1": [0, 1, 2, 3, 4]}, {"q1": "q"}, TEXTS, scorer, top_n=3)
+    assert out["q1"] == [2, 1, 0, 3, 4]
+
+
+def test_ties_keep_the_original_order():
+    out = rerank({"q1": [4, 3, 2]}, {"q1": "q"}, TEXTS, FakeScorer({}), top_n=3)
+    assert out["q1"] == [4, 3, 2]
+
+
+def test_top_n_longer_than_ranking():
+    scorer = FakeScorer({("q", "beta"): 1.0})
+    assert rerank({"q1": [0, 1]}, {"q1": "q"}, TEXTS, scorer, top_n=50)["q1"] == [1, 0]
+
+
+def test_pairs_use_the_right_query_and_texts():
+    scorer = FakeScorer({})
+    rerank({"a": [0, 1], "b": [2]}, {"a": "qa", "b": "qb"}, TEXTS, scorer, top_n=2)
+    sent = [p for call in scorer.calls for p in call]
+    assert sorted(sent) == sorted([("qa", "alfa"), ("qa", "beta"), ("qb", "gama")])
+
+
+def test_registry_pinned_to_full_commits():
+    assert len(RERANKERS) == 5
+    assert all(len(m["revision"]) == 40 for m in RERANKERS.values())
+    assert RERANKERS["cross-encoder/ms-marco-MiniLM-L12-v2"]["max_tokens"] == 512
