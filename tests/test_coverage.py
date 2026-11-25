@@ -85,3 +85,40 @@ def test_empty_ranking():
 def test_empty_gold_raises():
     with pytest.raises(ValueError):
         cov([Span(D, 0, 5)], [], budget=10)
+
+
+# --- RQ1 second metric: the answer text inside the budgeted context (design §4, option A after review) ---
+from trrag.eval.coverage import answer_in_context  # noqa: E402
+
+
+def ans(ranked, answers, budget):
+    return answer_in_context(ranked, answers, budget, TEXTS, ws_offsets)
+
+
+def test_answer_inside_context():
+    assert ans([Span(D, 0, 5)], [Span(D, 2, 3)], budget=10)  # "b" inside "a b c"
+
+
+def test_answer_cut_off_by_budget():
+    assert not ans([Span(D, 0, 9)], [Span(D, 2, 3)], budget=1)  # context cut to "a"
+
+
+def test_answer_must_be_fully_contained():
+    assert not ans([Span(D, 0, 3)], [Span(D, 0, 5)], budget=10)  # "a b" holds only part of "a b c"
+
+
+def test_answer_may_span_two_retrieved_chunks():
+    assert ans([Span(D, 0, 3), Span(D, 2, 5)], [Span(D, 0, 5)], budget=10)
+
+
+def test_any_answer_occurrence_counts():
+    assert ans([Span(D, 0, 5)], [Span(D, 12, 13), Span(D, 2, 3)], budget=10)
+
+
+def test_answer_in_other_document_does_not_count():
+    assert not ans([Span(X, 0, 5)], [Span(D, 2, 3)], budget=10)
+
+
+def test_question_without_answer_spans_is_not_eligible():
+    with pytest.raises(ValueError):
+        ans([Span(D, 0, 5)], [], budget=10)
