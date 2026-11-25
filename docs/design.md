@@ -33,13 +33,18 @@ etkisi ne? Her karşılaştırma eşleştirilmiş anlamlılık testiyle yapılac
   Ana metrik cevap-bağlamda@1024, hit yardımcı metrik (§4).
 - **RQ2, Türkçe sparse:** BM25 üç varyantla: ham token, Snowball Türkçe stemmer, lemma (Zeyrek/Zemberek).
   Ayrıca dense ile hybrid (RRF).
-- **RQ3, embedding:** Çok dilli modeller (`bge-m3`, `multilingual-e5-large`, `Qwen3-Embedding-0.6B`,
-  `embeddinggemma`) ve Türkçeye özel modeller (`Mursit-Large-TR-Retrieval`, TR-MTEB modeli; isimler M0'da teyit edilecek).
+- **RQ3, embedding:** Çok dilli modeller (`bge-m3`, `multilingual-e5-large`, `Qwen3-Embedding-0.6B`) ve
+  Türkçeye özel modeller (`Mursit-Large-TR-Retrieval`, `trmteb/turkish-embedding-model`).
+  - `embeddinggemma` (RAGTurk'ün embedder'ı) 2026-11-25'te kapsamdan çıkarıldı (Alper'in kararı): lisans
+    onayı (gated) gerektiriyor ve proje RAGTurk ile doğrudan karşılaştırmayı hedeflemiyor. İleride ek bir koşu
+    olarak eklenebilir.
 - **RQ4, bağlam ekleme:** Contextual retrieval (LLM her chunk'a doküman bağlamı yazar) ve late chunking
   (uzun bağlamlı embedder ile önce dokümanı embed edip sonra chunk'lara pool etmek). Karşılaştırma tabanı en iyi RQ1–3 konfigürasyonu.
 - **RQ5, reranker:** İngilizce `ms-marco-MiniLM` (RAGTurk'ün kullandığı), çok dilli `bge-reranker-v2-m3` ve `Qwen3-Reranker-0.6B`.
-- **Faz 2, uçtan uca:** En iyi 2–3 konfigürasyon ile RAGTurk'ün "Recommended Default"una yakın bir referans
-  hattın cevap doğruluğu karşılaştırması.
+- **Faz 2, uçtan uca:** En iyi 2–3 konfigürasyonun cevap doğruluğu, **basit bir taban** ile karşılaştırılır.
+  Taban: sabit chunk'lar ve tek bir embedder, reranker yok. (2026-11-25: RAGTurk'e yakın referans hat yerine
+  bu taban kullanılıyor; proje RAGTurk ile doğrudan karşılaştırmayı hedeflemiyor, RAGTurk ilgili çalışma olarak
+  anlatılır.)
 
 ## 3. Veri
 
