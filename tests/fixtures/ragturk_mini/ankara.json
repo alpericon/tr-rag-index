@@ -1,0 +1,95 @@
+{
+ "article": {
+  "id": "ankara_0001",
+  "title": "Ankara",
+  "url": "https://tr.wikipedia.org/wiki/Ankara",
+  "lang": "tr",
+  "created_at": "2025-12-20T00:00:00",
+  "content": "Ankara Türkiye'nin başkentidir. Nüfusu yaklaşık beş milyondur.\n\nŞehir İç Anadolu'dadır. İklimi karasaldır. Kışları soğuk geçer.",
+  "options": {},
+  "stats": {}
+ },
+ "metadata": {},
+ "chunks": [
+  {
+   "id": "c0000",
+   "section": "Lead",
+   "heading_path": "Lead",
+   "start_char": "0",
+   "end_char": "31",
+   "content": "Ankara Türkiye'nin başkentidir.",
+   "char_count": "31",
+   "token_estimate": "1"
+  },
+  {
+   "id": "c0001",
+   "section": "Lead",
+   "heading_path": "Lead",
+   "start_char": "19",
+   "end_char": "62",
+   "content": "başkentidir. Nüfusu yaklaşık beş milyondur.",
+   "char_count": "43",
+   "token_estimate": "1"
+  },
+  {
+   "id": "c0002",
+   "section": "Lead",
+   "heading_path": "Lead",
+   "start_char": "62",
+   "end_char": "106",
+   "content": "Şehir İç Anadolu'dadır. İklimi karasaldır.",
+   "char_count": "44",
+   "token_estimate": "1"
+  },
+  {
+   "id": "c0003",
+   "section": "Lead",
+   "heading_path": "Lead",
+   "start_char": "106",
+   "end_char": "127",
+   "content": " Kışları soğuk geçer.",
+   "char_count": "21",
+   "token_estimate": "1"
+  }
+ ],
+ "questions": {
+  "total_questions": "4",
+  "items": [
+   {
+    "question": "Türkiye'nin başkenti neresidir?",
+    "answer": "x",
+    "related_chunk_ids": [
+     "c0000",
+     "c0001"
+    ],
+    "category": "FACTUAL"
+   },
+   {
+    "question": "Ankara hangi bölgededir?",
+    "answer": "x",
+    "related_chunk_ids": [
+     "c0002",
+     "c0000"
+    ],
+    "category": "INTERPRETATION"
+   },
+   {
+    "question": "Ankara'da kışlar nasıldır?",
+    "answer": "x",
+    "related_chunk_ids": [
+     "c0003"
+    ],
+    "category": "FACTUAL"
+   },
+   {
+    "question": "Ankara'nın iklimi nasıldır?",
+    "answer": "x",
+    "related_chunk_ids": [
+     "c0002",
+     "c0003"
+    ],
+    "category": "FACTUAL"
+   }
+  ]
+ }
+}
