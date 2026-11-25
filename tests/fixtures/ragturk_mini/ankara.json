@@ -75,7 +75,7 @@
    },
    {
     "question": "Ankara'da kışlar nasıldır?",
-    "answer": "soğuk",
+    "answer": "soğuk.",
     "related_chunk_ids": [
      "c0003"
     ],
@@ -92,7 +92,7 @@
    },
    {
     "question": "Ankara'nın nüfusu ve bölgesi?",
-    "answer": "x",
+    "answer": " ! ",
     "related_chunk_ids": [
      "c0001",
      "c0002"
