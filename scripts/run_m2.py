@@ -65,22 +65,39 @@ def chunk_corpus(name, docs, by_doc, offsets):
 
 def rank(retriever, spans, texts, questions):
     queries = [q.text for q in questions]
+    """Return (rankings, extra meta for the summary)."""
+    meta = {}
     if retriever.startswith("bm25-"):
         from trrag.retrieval.bm25 import BM25Index
         from trrag.text import make_analyzer
 
         ids, _ = BM25Index(texts, make_analyzer(retriever.removeprefix("bm25-"))).search(queries, K)
     elif retriever == "random-doc":
-        return random_within_doc(spans, questions, SEED)
+        return random_within_doc(spans, questions, SEED), meta
     elif retriever == "random-corpus":
-        return random_corpus(spans, questions, SEED, K)
+        return random_corpus(spans, questions, SEED, K), meta
     else:
-        from trrag.retrieval.dense import DenseIndex, SentenceTransformerEncoder
+        from trrag.retrieval.dense import DenseIndex
 
-        model_id = {"bge-m3": "BAAI/bge-m3"}.get(retriever, retriever)
-        enc = SentenceTransformerEncoder(model_id, batch_size=16)
+        enc = encoder(retriever)
         ids, _ = DenseIndex(enc, spans, texts, CACHE / "emb").search(queries, K)
-    return {q.qid: [int(i) for i in row] for q, row in zip(questions, ids)}
+        meta = {"model": enc.describe(), "n_truncated": enc.n_truncated(texts)}
+    return {q.qid: [int(i) for i in row] for q, row in zip(questions, ids)}, meta
+
+
+_ENCODERS = {}
+MODEL_ALIASES = {"bge-m3": "BAAI/bge-m3"}
+
+
+def encoder(retriever):
+    """One loaded encoder per run (loading bge-m3 per chunking would waste ~20 s and VRAM)."""
+    from trrag.retrieval.dense import SentenceTransformerEncoder
+
+    model_id = MODEL_ALIASES.get(retriever, retriever)
+    if model_id not in _ENCODERS:
+        _ENCODERS.clear()  # keep at most one model on the GPU
+        _ENCODERS[model_id] = SentenceTransformerEncoder(model_id, batch_size=16)
+    return _ENCODERS[model_id]
 
 
 def run_rq1(chunkings, retrievers, limit):
@@ -98,7 +115,7 @@ def run_rq1(chunkings, retrievers, limit):
         print(f"[{name}] {len(spans):,} chunks", flush=True)
         for retriever in retrievers:
             t0 = time.time()
-            rankings = rank(retriever, spans, texts, dev)
+            rankings, extra = rank(retriever, spans, texts, dev)
             records = evaluate(dev, spans, rankings, texts_by_doc, tok)
             stem = out_dir / f"{name}__{retriever}"
             with (stem.with_suffix(".jsonl")).open("w", encoding="utf-8", newline="\n") as f:
@@ -107,8 +124,10 @@ def run_rq1(chunkings, retrievers, limit):
             summary = summarize(records)
             summary["meta"] = {
                 "chunking": name, "retriever": retriever, "n_chunks": len(spans), "seconds": round(time.time() - t0, 1),
-                "mean_chunk_tokens": round(statistics.fmean(len(tok(t)) for t in texts[:5000]), 1),
+                # every k-th chunk, so the sample spans the whole (doc-id sorted) corpus
+                "mean_chunk_tokens": round(statistics.fmean(len(tok(t)) for t in texts[:: max(1, len(texts) // 5000)]), 1),
                 "limit": limit,
+                **extra,
             }
             stem.with_suffix(".summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8", newline="\n")
             a = summary["ALL"]
