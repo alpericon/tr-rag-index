@@ -70,7 +70,9 @@ def test_struct_does_not_cross_section_boundaries():
 def test_struct_packs_sentences_up_to_n_tokens():
     spans = struct_chunks(D, DOC, ws(DOC), n=6)
     assert all(len(ws(DOC[s.start:s.end])) <= 6 for s in spans)
-    assert "Tarih bir. Tarih iki." in [DOC[s.start:s.end] for s in spans]
+    texts = [DOC[s.start:s.end] for s in spans]
+    assert "== Tarih == Tarih bir." in texts  # the heading stays glued to its first sentence (5 tokens)
+    assert "Tarih iki. Tarih üç." in texts  # the next two sentences pack into one chunk (4 tokens)
 
 
 def test_struct_windows_a_sentence_longer_than_n():
@@ -96,3 +98,14 @@ def test_real_corpus_chunkers_cover_every_non_space_char():
                 covered.update(range(s.start, s.end))
             missing = [i for i, ch in enumerate(doc.text) if not ch.isspace() and i not in covered]
             assert not missing, (doc.doc_id, missing[:5])
+
+
+def test_struct_keeps_text_when_tokens_carry_a_leading_space():
+    # Byte-level BPE: a token can start on the space before a sentence (" ==" for a heading). Regression for
+    # the first real-corpus run, where the windowed sentence lost its first two characters.
+    text = "Bir. == Baş == a b c d e f"
+    offsets = [m.span() for m in re.finditer(r"\s?\S+", text)]
+    spans = struct_chunks(D, text, offsets, n=3)
+    covered = {i for s in spans for i in range(s.start, s.end)}
+    assert all(i in covered for i, ch in enumerate(text) if not ch.isspace())
+    assert text[spans[1].start:spans[1].end].startswith("== Baş")
