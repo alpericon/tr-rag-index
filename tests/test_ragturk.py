@@ -72,6 +72,16 @@ def test_gold_spans_split_by_whitespace_stay_separate(ankara):
     assert qs[4].gold == (Span(DOC, 19, 62), Span(DOC, 64, 106))
 
 
+def test_answer_spans_are_exact_occurrences_inside_gold(ankara):
+    # RQ1 second metric (design §4, option A after review): answer text located inside the gold.
+    _, _, qs = ankara
+    assert qs[0].answer_spans == ()  # "İklimi" occurs only outside the gold (0, 62)
+    assert qs[1].answer_spans == (Span(DOC, 95, 105),)  # " karasaldır " is stripped before matching
+    assert qs[2].answer_spans == (Span(DOC, 115, 120),)
+    assert qs[3].answer_spans == tuple(Span(DOC, i, i + 1) for i in (84, 103, 108, 113))  # not 45
+    assert qs[4].answer_spans == ()  # "x" does not occur
+
+
 def test_question_ids_deterministic(ankara):
     _, _, qs = ankara
     assert [q.qid for q in qs] == [f"{DOC}#q{i}" for i in range(5)]

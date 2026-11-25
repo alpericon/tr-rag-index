@@ -57,7 +57,7 @@
   "items": [
    {
     "question": "Türkiye'nin başkenti neresidir?",
-    "answer": "x",
+    "answer": "İklimi",
     "related_chunk_ids": [
      "c0000",
      "c0001"
@@ -66,7 +66,7 @@
    },
    {
     "question": "Ankara hangi bölgededir?",
-    "answer": "x",
+    "answer": " karasaldır ",
     "related_chunk_ids": [
      "c0002",
      "c0000"
@@ -75,7 +75,7 @@
    },
    {
     "question": "Ankara'da kışlar nasıldır?",
-    "answer": "x",
+    "answer": "soğuk",
     "related_chunk_ids": [
      "c0003"
     ],
@@ -83,7 +83,7 @@
    },
    {
     "question": "Ankara'nın iklimi nasıldır?",
-    "answer": "x",
+    "answer": "ı",
     "related_chunk_ids": [
      "c0002",
      "c0003"
