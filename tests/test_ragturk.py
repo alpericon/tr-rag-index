@@ -66,19 +66,10 @@ def test_adjacent_gold_chunks_merge(ankara):
     assert qs[3].gold == (Span(DOC, 64, 127),)
 
 
-def test_gold_merges_across_whitespace_only_gap(ankara):
+def test_gold_spans_split_by_whitespace_stay_separate(ankara):
+    # Gap text is never part of gold; the metric pools a question's spans instead (design §4, option A).
     _, _, qs = ankara
-    assert qs[4].gold == (Span(DOC, 19, 106),)  # c0001 (19, 62) + "\n\n" + c0002 (64, 106)
-
-
-def test_gold_merges_across_heading_only_gap():
-    _, _, qs = load_article(FIX / "heading.json")
-    assert qs[0].gold == (Span("heading_0001", 0, 51),)  # gap " == Tarih == "
-
-
-def test_gold_does_not_merge_across_content_with_equals_signs():
-    _, _, qs = load_article(FIX / "heading.json")
-    assert qs[1].gold == (Span("heading_0001", 51, 58), Span("heading_0001", 67, 74))  # gap " x = y = "
+    assert qs[4].gold == (Span(DOC, 19, 62), Span(DOC, 64, 106))
 
 
 def test_question_ids_deterministic(ankara):

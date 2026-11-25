@@ -47,66 +47,135 @@
   "3": 1690
  },
  "gold_regions_per_question": {
-  "1": 3296,
-  "2": 1672,
-  "3": 611
+  "1": 5578,
+  "2": 1
  },
  "gold_region_chars": {
-  "p50": 990,
-  "p90": 1606,
-  "p99": 2600,
-  "mean": 866.3,
-  "max": 2600
+  "p50": 1000,
+  "p90": 2204,
+  "p99": 2675,
+  "mean": 1318.0,
+  "max": 2905
  },
  "gold_region_tokens": {
-  "p50": 314,
-  "p90": 547,
-  "p99": 858,
-  "mean": 300.2,
-  "max": 1327
+  "p50": 368,
+  "p90": 759,
+  "p99": 931,
+  "mean": 456.5,
+  "max": 1362
  },
  "gold_tokens_per_question": {
-  "p50": 367,
-  "p90": 758,
-  "p99": 928,
-  "mean": 455.9,
+  "p50": 368,
+  "p90": 759,
+  "p99": 931,
+  "mean": 456.6,
   "max": 1362
  },
  "oracle": {
   "oracle_chunks": {
-   "unlimited": {
-    "hit_all": 100.0,
-    "hit_any": 100.0,
-    "span_recall": 100.0
-   },
-   "512": {
-    "hit_all": 88.94,
-    "hit_any": 98.94,
-    "span_recall": 89.9
-   },
-   "1024": {
+   "unlimited/ALL": {
     "hit_all": 99.98,
-    "hit_any": 100.0,
-    "span_recall": 99.93
+    "hit_any": 99.98,
+    "span_recall": 99.78
    },
-   "2048": {
+   "unlimited/FACTUAL": {
+    "hit_all": 99.97,
+    "hit_any": 99.97,
+    "span_recall": 99.9
+   },
+   "unlimited/INTERPRETATION": {
     "hit_all": 100.0,
     "hit_any": 100.0,
-    "span_recall": 100.0
+    "span_recall": 99.64
+   },
+   "512/ALL": {
+    "hit_all": 98.4,
+    "hit_any": 98.4,
+    "span_recall": 89.7
+   },
+   "512/FACTUAL": {
+    "hit_all": 99.9,
+    "hit_any": 99.9,
+    "span_recall": 99.29
+   },
+   "512/INTERPRETATION": {
+    "hit_all": 96.71,
+    "hit_any": 96.71,
+    "span_recall": 78.8
+   },
+   "1024/ALL": {
+    "hit_all": 99.98,
+    "hit_any": 99.98,
+    "span_recall": 99.71
+   },
+   "1024/FACTUAL": {
+    "hit_all": 99.97,
+    "hit_any": 99.97,
+    "span_recall": 99.89
+   },
+   "1024/INTERPRETATION": {
+    "hit_all": 100.0,
+    "hit_any": 100.0,
+    "span_recall": 99.51
+   },
+   "2048/ALL": {
+    "hit_all": 99.98,
+    "hit_any": 99.98,
+    "span_recall": 99.78
+   },
+   "2048/FACTUAL": {
+    "hit_all": 99.97,
+    "hit_any": 99.97,
+    "span_recall": 99.9
+   },
+   "2048/INTERPRETATION": {
+    "hit_all": 100.0,
+    "hit_any": 100.0,
+    "span_recall": 99.64
    }
   },
   "oracle_regions": {
-   "512": {
-    "hit_all": 90.45,
-    "hit_any": 99.93,
-    "span_recall": 91.68
+   "512/ALL": {
+    "hit_all": 99.82,
+    "hit_any": 99.82,
+    "span_recall": 91.64
    },
-   "1024": {
-    "hit_all": 99.98,
+   "512/FACTUAL": {
+    "hit_all": 99.93,
+    "hit_any": 99.93,
+    "span_recall": 99.49
+   },
+   "512/INTERPRETATION": {
+    "hit_all": 99.69,
+    "hit_any": 99.69,
+    "span_recall": 82.72
+   },
+   "1024/ALL": {
+    "hit_all": 100.0,
     "hit_any": 100.0,
     "span_recall": 99.99
    },
-   "2048": {
+   "1024/FACTUAL": {
+    "hit_all": 100.0,
+    "hit_any": 100.0,
+    "span_recall": 99.99
+   },
+   "1024/INTERPRETATION": {
+    "hit_all": 100.0,
+    "hit_any": 100.0,
+    "span_recall": 99.98
+   },
+   "2048/ALL": {
+    "hit_all": 100.0,
+    "hit_any": 100.0,
+    "span_recall": 100.0
+   },
+   "2048/FACTUAL": {
+    "hit_all": 100.0,
+    "hit_any": 100.0,
+    "span_recall": 100.0
+   },
+   "2048/INTERPRETATION": {
     "hit_all": 100.0,
     "hit_any": 100.0,
     "span_recall": 100.0
@@ -115,32 +184,32 @@
  },
  "random_floor": {
   "512": {
-   "hit_all_mean": 0.0,
+   "hit_all_mean": 0.008,
    "per_seed": [
     0.0,
     0.0,
-    0.0,
-    0.0,
+    0.02,
+    0.02,
     0.0
    ]
   },
   "1024": {
-   "hit_all_mean": 0.0,
+   "hit_all_mean": 0.012,
    "per_seed": [
     0.0,
-    0.0,
-    0.0,
-    0.0,
+    0.02,
+    0.02,
+    0.02,
     0.0
    ]
   },
   "2048": {
-   "hit_all_mean": 0.0,
+   "hit_all_mean": 0.012,
    "per_seed": [
     0.0,
-    0.0,
-    0.0,
-    0.0,
+    0.02,
+    0.02,
+    0.02,
     0.0
    ]
   }

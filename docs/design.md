@@ -71,12 +71,23 @@ sonda raporlanır.
 **Chunk boyutundan bağımsız metrik.** Farklı boyutlarda chunk'ları "top-k" ile karşılaştırmak hileli olur, çünkü
 büyük chunk daha çok metin taşır. Bu yüzden ana metrik sabit bir **bağlam bütçesi** üzerinden tanımlanıyor:
 
-- **Hit@B (ana metrik):** Sıralı chunk'lar B token dolana kadar alınır. Soru başarılı sayılır, eğer her gold
-  span'ın en az %50'si bu bağlamda yer alıyorsa. B ∈ {512, 1024, 2048}; ana değer B=1024.
-- **Metrik M0 sonunda dondurulur**, yani herhangi bir retrieval sonucu görülmeden önce. Gold bölge uzunluk
-  dağılımına bakılarak eşik (%50) ve B değerleri bu noktada kesinleşir.
-- **Yardımcı metrikler:** Hit-any@B (en az bir gold bölge ≥%50). Span recall@B (sürekli değer). Chunking'in sabit olduğu RQ'larda (RQ2, RQ3, RQ5)
+**DONDURULDU 2026-11-25 (seçenek A, Alper onayladı).** Bu karar M0 veri raporuna dayanıyor
+([results/m0_data_report.md](../results/m0_data_report.md)) ve hiçbir retrieval sonucu görülmeden verildi.
+
+- **Gold bölge:** Bir sorunun ilgili chunk'larının karakter span'ları birleştirilir. Birleştirme iki durumda
+  yapılır: span'lar örtüşüyor ya da bitişikse, veya aralarında yalnızca boşluk ya da wiki bölüm başlığı
+  (`== X ==`) varsa (`trrag.data.ragturk.EMPTY_GAP`).
+  - Gerekçe: Çok chunk'lı gold'ların hepsi 2–3 ardışık chunk. Aralarındaki 2.894 boşluğun 2.531'i yalnızca
+    whitespace, 363'ü yalnızca başlık. Ayrı bölgeler RAGTurk'ün chunk'lama biçiminden kaynaklanıyor.
+  - Sonuç olarak her soru tek bir bölgeye dayanıyor, bu yüzden hit_all ile hit_any aynı.
+- **Hit@B (ana metrik):** Sıralı span'lar B Qwen3 token'ı dolana kadar alınır; bütçeyi aşan span token
+  sınırında kesilir. Soru başarılı sayılır, eğer gold bölgenin **en az %50'si** bağlamda yer alıyorsa.
+  - **Ana değer B=1024.** İkincil değerler B=512 ve B=2048.
+  - Oracle tavanı: B=512'de %99.8, B=1024 ve B=2048'de %100.
+- **Yardımcı metrikler:** Span recall@B (sürekli değer). Chunking'in sabit olduğu RQ'larda (RQ2, RQ3, RQ5)
   standart nDCG@10 ve MRR.
+- **Her sonuç ayrıca kategoriye göre raporlanır.** Factual sorular (makalenin 1. sorusu) tek chunk'a,
+  interpretation soruları (2. soru) 2–3 ardışık chunk'a dayanıyor; yapısal olarak farklılar.
 
 **İstatistik**
 - Ikili metriklerde McNemar testi, sürekli metriklerde eşleştirilmiş bootstrap ile %95 güven aralığı.

@@ -79,13 +79,15 @@ def main() -> None:
     def run(name, ranker, budgets):
         out = {}
         for b in budgets:
-            rs = [coverage_at_budget(ranker(q), q.gold, b, texts, offsets) for q in questions]
             label = "unlimited" if b == UNLIMITED else str(b)
-            out[label] = {
-                "hit_all": rate(rs, "hit_all"),
-                "hit_any": rate(rs, "hit_any"),
-                "span_recall": round(100 * statistics.fmean(r.span_recall for r in rs), 2),
-            }
+            rs = {q.qid: coverage_at_budget(ranker(q), q.gold, b, texts, offsets) for q in questions}
+            for cat in ("ALL", "FACTUAL", "INTERPRETATION"):
+                sub = [rs[q.qid] for q in questions if cat == "ALL" or q.category == cat]
+                out[f"{label}/{cat}"] = {
+                    "hit_all": rate(sub, "hit_all"),
+                    "hit_any": rate(sub, "hit_any"),
+                    "span_recall": round(100 * statistics.fmean(r.span_recall for r in sub), 2),
+                }
         report.setdefault("oracle", {})[name] = out
 
     run("oracle_chunks", lambda q: raw_gold[q.qid], [UNLIMITED, *BUDGETS])
@@ -143,12 +145,13 @@ def to_markdown(r) -> str:
         "",
         "## Oracle and floor (% of all questions)",
         "",
-        "| Ranking | Budget | hit_all | hit_any | span_recall |",
-        "|---|---|---|---|---|",
+        "| Ranking | Budget | Questions | hit_all | hit_any | span_recall |",
+        "|---|---|---|---|---|---|",
     ]
     for name, by_b in r["oracle"].items():
-        for b, m in by_b.items():
-            lines.append(f"| {name} | {b} | {m['hit_all']} | {m['hit_any']} | {m['span_recall']} |")
+        for key, m in by_b.items():
+            b, cat = key.split("/")
+            lines.append(f"| {name} | {b} | {cat} | {m['hit_all']} | {m['hit_any']} | {m['span_recall']} |")
     lines += ["", "| Random (64 chunks, 5 seeds) | Budget | hit_all mean | per seed |", "|---|---|---|---|"]
     for b, m in r["random_floor"].items():
         lines.append(f"| random | {b} | {m['hit_all_mean']} | {m['per_seed']} |")
