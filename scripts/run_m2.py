@@ -181,7 +181,7 @@ def run_grid(rq, chunkings, retrievers, limit):
             rankings, extra = rank(retriever, spans, texts, dev, memo)
             records = evaluate(dev, spans, rankings, texts_by_doc, tok)
             stem = out_dir / f"{name}__{slug(retriever)}"
-            with stem.with_suffix(".jsonl").open("w", encoding="utf-8", newline="\n") as f:
+            with stem.with_name(stem.name + ".jsonl").open("w", encoding="utf-8", newline="\n") as f:
                 for r in records:
                     f.write(json.dumps(r, ensure_ascii=False) + "\n")
             summary = summarize(records)
@@ -193,7 +193,7 @@ def run_grid(rq, chunkings, retrievers, limit):
                 "limit": limit,
                 **extra,
             }
-            stem.with_suffix(".summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8", newline="\n")
+            stem.with_name(stem.name + ".summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8", newline="\n")
             a = summary["ALL"]
             print(f"  {retriever:45s} hit@512 {a['hit']:6}  answer@512 {a['answer_in_context']}  "
                   f"({summary['meta']['seconds']} s)", flush=True)

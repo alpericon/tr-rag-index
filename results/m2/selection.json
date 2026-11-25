@@ -1,4 +1,6 @@
 {
  "rq1_chunking": "struct-256",
- "rq2_sparse": "bm25-lemma"
+ "rq2_sparse": "bm25-lemma",
+ "rq3_dense": "intfloat/multilingual-e5-large",
+ "m3_base": "intfloat/multilingual-e5-large"
 }
