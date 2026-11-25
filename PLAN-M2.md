@@ -39,7 +39,7 @@ M2'de dev sonuçları "seçim" olarak raporlanır, "bulgu" olarak değil.
 ## Sabit kararlar (önceden kayıtlı)
 
 - **Retrieval kapsamı:** Her zaman 2.790 makalelik korpusun tamamı. Her sorgu için top-100 chunk alınır; bu,
-  en küçük chunk boyutunda bile 1024 token'lık bütçeyi doldurmaya yetiyor.
+  en küçük chunk boyutunda (128 token) bile en büyük ikincil bütçeyi (2048 token) doldurmaya yetiyor.
 - **Türkçe küçük harf (`tr_lower`):** Önce `I→ı` ve `İ→i`, sonra `.lower()`. Python'un kendi `.lower()`'ı
   Türkçede yanlış sonuç veriyor (`İ` → `i̇`). BM25 tokenizasyonu: `tr_lower` uygulanıp `\w+` ile bölünür.
 - **Sıralama metrikleri (RQ2/RQ3, chunking sabit):**
@@ -47,10 +47,10 @@ M2'de dev sonuçları "seçim" olarak raporlanır, "bulgu" olarak değil.
     içinden hesaplanır.
   - MRR: gold ile örtüşen ilk chunk'ın sırası.
 - **Seçim kuralları (dev):**
-  - **RQ1:** Uygun sorulardaki (dev 332) cevap-bağlamda@1024 ortalaması en yüksek chunking seçilir; ortalama
-    BM25 ve bge-m3 üzerinden alınır. Eşitlikte Hit@1024'e bakılır.
-  - **RQ2:** Sparse varyantlar arasından Hit@1024'ü (tüm dev, 1.116 soru) en yüksek olan seçilir.
-  - **RQ3:** Embedder'lar arasından Hit@1024'ü en yüksek olan seçilir.
+  - **RQ1:** Uygun sorulardaki (dev 332) cevap-bağlamda@512 ortalaması en yüksek chunking seçilir; ortalama
+    BM25 ve bge-m3 üzerinden alınır. Eşitlikte Hit@512'ye bakılır.
+  - **RQ2:** Sparse varyantlar arasından Hit@512'yi (tüm dev, 1.116 soru) en yüksek olan seçilir.
+  - **RQ3:** Embedder'lar arasından Hit@512'yi en yüksek olan seçilir.
   - **M2 sonu:** En iyi sparse ile en iyi dense RRF ile birleştirilir (k=60). Bu ya da tek başına en iyisi,
     M3'ün tabanı olur.
 - Her karşılaştırmada referansa göre McNemar (exact) ve Holm düzeltmesi **betimsel** olarak raporlanır.
@@ -169,3 +169,10 @@ Reranker (M3), contextual retrieval ve late chunking (M4), D2/mevzuat (M1), test
 - Kod (T1–T5): ~1 gün.
 - Koşular (T6–T8): toplam GPU süresi tahminen 2–4 saat; en büyük kalem 8 chunking × bge-m3 encode.
 - Review: yarım gün.
+
+## Plandan sapmalar
+
+- **Ana bütçe 1024'ten 512'ye indirildi (2026-11-26, Alper onayladı, seçenek A).** T6 smoke testinde doküman içi
+  rastgele taban çok yüksek çıktı. Tüm dev setinde ölçüldü: soruların %49.8'inde doküman 1024 token'a tamamen
+  sığıyor; rastgele taban Hit@1024 %81, B=512'de ise %53–58. Gerekçe ve şeffaflık notu tasarım §4'te. Seçim
+  kuralları buna göre güncellendi; 1024 ve 2048 ikincil metrik olarak kaydediliyor.

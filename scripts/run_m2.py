@@ -112,7 +112,7 @@ def run_rq1(chunkings, retrievers, limit):
             }
             stem.with_suffix(".summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8", newline="\n")
             a = summary["ALL"]
-            print(f"  {retriever:14s} answer@1024 {a['answer_in_context']}  hit@1024 {a['hit']}  "
+            print(f"  {retriever:14s} answer@512 {a['answer_in_context']}  hit@512 {a['hit']}  answer@1024 {a['answer@1024']}  "
                   f"({summary['meta']['seconds']} s)", flush=True)
 
 
@@ -132,12 +132,12 @@ def report_rq1():
     lines = [
         "# M2 RQ1 (dev): chunking",
         "",
-        f"Dev: {any_s['n']} questions; answer_in_context eligible: {any_s['n_answer']}. Budget 1024 Qwen3 tokens.",
-        "Primary metric for RQ1: answer@1024 (design §4, rule (a)); hit@1024 is auxiliary, no veto.",
+        f"Dev: {any_s['n']} questions; answer_in_context eligible: {any_s['n_answer']}. Primary budget 512 Qwen3 tokens.",
+        "Primary metric for RQ1: answer@512 (design §4, rule (a)); hit@512 is auxiliary, no veto. @1024 columns are secondary.",
         "Dev numbers select a configuration; claims are made on test in M5.",
         "",
-        "| Chunking | Chunks | Tokens/chunk | Retriever | **answer@1024** | answer, single occ. | hit ALL | hit FACT | hit INTERP |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Chunking | Chunks | Tokens/chunk | Retriever | **answer@512** | answer, single occ. | hit ALL | hit FACT | hit INTERP | answer@1024 | hit@1024 |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for c in CHUNKINGS:
         for r in [*RQ1_RETRIEVERS, *BASELINES]:
@@ -146,9 +146,10 @@ def report_rq1():
             s = summaries[(c, r)]
             lines.append(
                 f"| {c} | {s['meta']['n_chunks']:,} | {s['meta']['mean_chunk_tokens']} | {r} | **{s['ALL']['answer_in_context']}** "
-                f"| {s['ALL']['answer_in_context_single']} | {s['ALL']['hit']} | {s['FACTUAL']['hit']} | {s['INTERPRETATION']['hit']} |"
+                f"| {s['ALL']['answer_in_context_single']} | {s['ALL']['hit']} | {s['FACTUAL']['hit']} | {s['INTERPRETATION']['hit']} "
+                f"| {s['ALL']['answer@1024']} | {s['ALL']['hit@1024']} |"
             )
-    lines += ["", "## Paired answer@1024 vs ragturk (exact McNemar, Holm within retriever; descriptive)", "",
+    lines += ["", "## Paired answer@512 vs ragturk (exact McNemar, Holm within retriever; descriptive)", "",
               "| Retriever | Chunking | n | wins | losses | p | p (Holm) |", "|---|---|---|---|---|---|---|"]
     for r in RQ1_RETRIEVERS:
         rows = [(c, paired_compare(records[(c, r)], records[("ragturk", r)], "answer_in_context"))
@@ -156,7 +157,7 @@ def report_rq1():
         adj = holm([x["p"] for _, x in rows]) if rows else []
         for (c, x), pa in zip(rows, adj):
             lines.append(f"| {r} | {c} | {x['n']} | {x['wins']} | {x['losses']} | {x['p']:.4f} | {pa:.4f} |")
-    lines += ["", f"**Selected chunking (rule: mean answer@1024 over {', '.join(RQ1_RETRIEVERS)}; ties by hit): `{choice}`**", ""]
+    lines += ["", f"**Selected chunking (rule: mean answer@512 over {', '.join(RQ1_RETRIEVERS)}; ties by hit): `{choice}`**", ""]
     (ROOT / "results" / "m2_rq1_dev.md").write_text("\n".join(lines), encoding="utf-8", newline="\n")
     (OUT / "selection.json").write_text(json.dumps({"rq1_chunking": choice}, indent=1) + "\n", encoding="utf-8", newline="\n")
     print("\n".join(lines))

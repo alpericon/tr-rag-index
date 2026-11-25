@@ -50,8 +50,8 @@ def random_corpus(spans: Sequence[Span], questions: Sequence[Question], seed: in
 
 
 def pick_rq1(summaries: Mapping[tuple[str, str], dict], retrievers: Sequence[str]) -> str:
-    """PLAN-M2 rule: highest mean answer_in_context@1024 (ALL, eligible questions) over the retrievers; ties by
-    mean hit@1024."""
+    """PLAN-M2 rule: highest mean answer_in_context at the primary budget (512; ALL, eligible questions) over
+    the retrievers; ties by mean hit at the same budget."""
     chunkings = sorted({c for c, _ in summaries})
 
     def key(c):
