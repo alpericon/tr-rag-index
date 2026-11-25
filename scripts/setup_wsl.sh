@@ -8,8 +8,9 @@ export PATH="$HOME/.local/bin:$PATH"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 VENV="$HOME/venvs/trrag"
 
-uv venv --python 3.12 "$VENV"
-uv pip install --python "$VENV/bin/python" -e "$REPO[gpu]" pytest
+uv venv --clear --python 3.12 "$VENV"
+# Pin torch/CUDA to the versions already in the uv cache (sql-rl); a fresh resolve downloads ~2.5 GB.
+uv pip install --python "$VENV/bin/python" -c "$REPO/constraints-gpu.txt" -e "$REPO[gpu]" pytest
 
 "$VENV/bin/python" - <<'EOF'
 import importlib, torch
