@@ -76,3 +76,25 @@ def test_paired_compare_counts_discordant_pairs_on_shared_questions():
     assert out["p"] == 1.0
     with pytest.raises(ValueError):
         paired_compare(a, b[:2], "m")
+
+
+def test_lexical_overlap_is_jaccard_on_turkish_words():
+    from trrag.experiment import lexical_overlap
+
+    assert lexical_overlap("İstanbul'da ne var?", "istanbul da var") == pytest.approx(3 / 4)  # {istanbul,da,var} / {+ne}
+    assert lexical_overlap("Elma", "armut") == 0.0
+    assert lexical_overlap("", "armut") == 0.0
+
+
+def test_pick_best_by_metric_ties_to_first_listed():
+    from trrag.experiment import pick_best
+
+    s = {"a": {"ALL": {"hit": 50.0}}, "b": {"ALL": {"hit": 60.0}}, "c": {"ALL": {"hit": 60.0}}}
+    assert pick_best(s, ["a", "b", "c"], "hit") == "b"
+
+
+def test_hybrid_name_parsing():
+    from trrag.experiment import parse_hybrid
+
+    assert parse_hybrid("hybrid:bm25-stem+bge-m3") == ["bm25-stem", "bge-m3"]
+    assert parse_hybrid("bm25-raw") is None
