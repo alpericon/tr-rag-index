@@ -59,8 +59,11 @@ def test_hit_treats_all_gold_spans_as_one_group():
     gold = [Span(D, 0, 5), Span(D, 12, 17)]
     assert cov([Span(D, 0, 5)], gold, budget=10).hit  # 5 of 10 gold chars
     assert not cov([Span(D, 0, 3)], gold, budget=10).hit  # 3 of 10
-    r = cov([Span(D, 0, 3), Span(D, 12, 15)], gold, budget=10)  # 3 + 3 of 10, no region at 50% alone
-    assert r.hit and not r.hit_any
+    r = cov([Span(D, 0, 5)], gold, budget=10)
+    assert r.hit and not r.hit_all  # pooled 50%, but the second region is not covered at all
+    # Pooled recall is a weighted mean of per-region fractions, so hit implies hit_any.
+    r = cov([Span(D, 0, 5)], [Span(D, 0, 9), Span(D, 12, 13)], budget=10)  # 5 of 9 + 0 of 1 = 5 of 10
+    assert r.hit and r.hit_any and not r.hit_all
 
 
 def test_threshold_is_inclusive():
