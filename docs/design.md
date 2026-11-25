@@ -30,6 +30,7 @@ etkisi ne? Her karşılaştırma eşleştirilmiş anlamlılık testiyle yapılac
 ## 2. Araştırma soruları
 
 - **RQ1, chunking:** Sabit boyut, yapıya duyarlı (Wikipedia'da başlık, mevzuatta *madde*) ve boyut taraması (~256/512/1024 token).
+  Ana metrik cevap-bağlamda@1024, hit yardımcı metrik (§4).
 - **RQ2, Türkçe sparse:** BM25 üç varyantla: ham token, Snowball Türkçe stemmer, lemma (Zeyrek/Zemberek).
   Ayrıca dense ile hybrid (RRF).
 - **RQ3, embedding:** Çok dilli modeller (`bge-m3`, `multilingual-e5-large`, `Qwen3-Embedding-0.6B`,
@@ -46,8 +47,9 @@ etkisi ne? Her karşılaştırma eşleştirilmiş anlamlılık testiyle yapılac
 - Makaleye göre 4.891 makale ve ~9.8k soru var. Ancak **HF release'inde yalnızca 2.790 makale JSON'u bulunuyor**
   (2026-11-25'te kontrol edildi), bu da yaklaşık 5.6k soru demek. Biz release'teki kadarını kullanıyoruz; kesin
   sayılar M0 veri raporunda. Makaleler ortalama ~4.7k karakter. Soruların ~%55'i factual, ~%45'i interpretation.
-- 80 soruluk bir örnekte soruların yarısında 2–3 ilgili chunk vardı (büyük ihtimalle 200 karakterlik overlap
-  yüzünden). Bu yüzden gold span'lar önce **birleştirilir**: örtüşen ya da bitişik span'lar tek bir gold bölge olur.
+- Her makalede 2 soru var. 1. soru neredeyse hep factual ve tek chunk'lı. 2. soru çoğunlukla interpretation ve
+  2–3 **ardışık** chunk'lı; bu chunk'ların arasında yalnızca whitespace ya da bölüm başlığı var. İlk tahmin
+  ("overlap yüzünden") yanlış çıktı. Ayrıntı M0 veri raporunda.
 - Kritik özellik: her chunk'ın `start_char`/`end_char` offset'i var. Bu yüzden gold'u **karakter aralığı (span)**
   olarak çıkarabiliyoruz. Böylece kendi chunking'imizle yeniden bölsek bile hangi chunk'ın ilgili olduğunu hesaplayabiliyoruz.
 - Lisans **CC-BY-NC-SA-4.0**. Bundan türettiğimiz değerlendirme verisi de NC-SA olur. Bu araştırma için sorun değil.
@@ -62,21 +64,51 @@ etkisi ne? Her karşılaştırma eşleştirilmiş anlamlılık testiyle yapılac
 - **Elle doğrulama:** Alper 300 soruluk rastgele bir örneği etiketler (geçerli / gold yanlış / sorunlu). Ölçülen
   hata oranını raporlarız.
 - Hedef ~1200 soru.
+- Her soru, gold madde içinde **birebir geçen kısa bir cevap metni** de taşımalı. RQ1'in ana metriği
+  (cevap-bağlamda) D2'de de uygulanabilsin diye bu şart (Review 2, bulgu 4). M1 planında soru üretimi ve elle
+  doğrulama bunu kontrol edecek.
 
 **Ayırım:** Her iki sette soruların %20'si dev (ayar ve iterasyon için), %80'i test. Test yalnızca bir kez,
 sonda raporlanır.
 
 ## 4. Metodoloji
 
-**Chunk boyutundan bağımsız metrik.** Farklı boyutlarda chunk'ları "top-k" ile karşılaştırmak hileli olur, çünkü
-büyük chunk daha çok metin taşır. Bu yüzden ana metrik sabit bir **bağlam bütçesi** üzerinden tanımlanıyor:
+**Sabit bağlam bütçesi.** Farklı boyutlarda chunk'ları "top-k" ile karşılaştırmak hileli olur, çünkü büyük chunk
+daha çok metin taşır. Bu yüzden metrikler sabit bir **bağlam bütçesi** üzerinden tanımlanıyor. Bütçe metin
+miktarını eşitliyor ama gold'un genişliğinden gelen boyut bağımlılığını tamamen gidermiyor (aşağıda RQ1).
 
-- **Hit@B (ana metrik):** Sıralı chunk'lar B token dolana kadar alınır. Soru başarılı sayılır, eğer her gold
-  span'ın en az %50'si bu bağlamda yer alıyorsa. B ∈ {512, 1024, 2048}; ana değer B=1024.
-- **Metrik M0 sonunda dondurulur**, yani herhangi bir retrieval sonucu görülmeden önce. Gold bölge uzunluk
-  dağılımına bakılarak eşik (%50) ve B değerleri bu noktada kesinleşir.
-- **Yardımcı metrikler:** Hit-any@B (en az bir gold bölge ≥%50). Span recall@B (sürekli değer). Chunking'in sabit olduğu RQ'larda (RQ2, RQ3, RQ5)
+**DONDURULDU 2026-11-25.** Seçenek A; RQ1 metriği Review 1'den sonra eklendi; RQ1 kuralı Review 2'den sonra
+(a) olarak belirlendi. Hepsini Alper onayladı; Review 2 APPROVE.
+Kararlar M0 veri raporuna dayanıyor ([results/m0_data_report.md](../results/m0_data_report.md)) ve hiçbir
+retrieval sonucu görülmeden verildi.
+
+- **Gold:** Bir sorunun ilgili chunk'larının karakter span'ları alınır. Örtüşen ya da bitişik olanlar
+  birleştirilir. Chunk'lar arasındaki boşluk ya da başlık metni gold'a **dahil edilmez**.
+- **Hit@B (ana metrik):** Sıralı span'lar B Qwen3 token'ı dolana kadar alınır; bütçeyi aşan span token
+  sınırında kesilir. Soru başarılı sayılır, eğer sorunun **tüm gold karakterlerinin toplamının en az %50'si**
+  bağlamda yer alıyorsa. Bu, soru başına tek bir ölçü demek (`CoverageResult.hit`).
+  - Gerekçe: Çok chunk'lı gold'ların hepsi 2–3 ardışık chunk. Aralarındaki 2.894 boşluğun 2.531'i yalnızca
+    whitespace, 363'ü yalnızca başlık. Yani ayrı bölgeler RAGTurk'ün chunk'lama biçiminden kaynaklanıyor ve
+    tek bir kanıt grubu olarak sayılmalılar.
+  - İlk uygulamada boşluklar bölgeye katılıyordu ve iki sağlama vakası başarısız oldu (`= X =` biçiminde tek
+    `=`'li başlık; 120 karakterlik başlık bloğu yüzünden gold chunk'ların kendisinin yalnızca %47.6 kapsaması).
+    Toplamı tek grup olarak almak aynı niyeti regex'e ihtiyaç duymadan karşılıyor.
+  - **Ana değer B=1024.** İkincil değerler B=512 ve B=2048. Oracle tavanları M0 raporunda.
+- **RQ1'in ana metriği, cevap-bağlamda@B (`answer_in_context`):** Cevap metninin gold içindeki bir geçişi
+  bütçeli bağlama **tamamen** giriyor mu?
+  - Uygun sorular: cevap (boşluklar ve sondaki `.`/`!` atılarak) gold içinde birebir geçiyorsa. Bunlar neredeyse
+    hepsi factual sorular; interpretation cevapları uzun açıklamalar. Sayılar M0 raporunda.
+  - Sağlamlık kontrolü: cevabı gold içinde tek bir kez geçen alt küme ayrıca raporlanır. Böylece "2008" gibi
+    tekrar eden bir cevabın tesadüfi bir geçişi isabet sayılmamış olur (Review 2, bulgu 3).
+  - Gerekçe (M0 review bulgusu 1): Gold, RAGTurk'ün chunk'ı kadar geniş (p50 ~314 token). Hit, bu bölgenin
+    yarısını istediği için tek bir doğru küçük chunk yetmiyor, büyük chunk yetiyor. Sonuç olarak hit, chunk
+    boyutları arasında aynı zorlukta bir ölçü değil. Tek chunk tavanları M0 raporunda.
+  - RQ2–RQ5'te karşılaştırılan sistemler aynı chunk'ları kullanır, bu yüzden bu bias onları etkilemez ve onlar
+    için ana metrik hit olarak kalır.
+- **Yardımcı metrikler:** hit_all ve hit_any (bölge bazında ≥%50), span recall@B (sürekli değer). Chunking'in sabit olduğu RQ'larda (RQ2, RQ3, RQ5)
   standart nDCG@10 ve MRR.
+- **Her sonuç ayrıca kategoriye göre raporlanır.** Factual sorular (makalenin 1. sorusu) tek chunk'a,
+  interpretation soruları (2. soru) 2–3 ardışık chunk'a dayanıyor; yapısal olarak farklılar.
 
 **İstatistik**
 - Ikili metriklerde McNemar testi, sürekli metriklerde eşleştirilmiş bootstrap ile %95 güven aralığı.
@@ -85,12 +117,24 @@ büyük chunk daha çok metin taşır. Bu yüzden ana metrik sabit bir **bağlam
 **Karar kuralı (önceden kayıtlı).** Bir teknik ancak şu durumda **önerilir**: test setinde Hit@1024'ü ≥2 puan
 artırıyor ve Holm düzeltmeli p<0.05. Her iki korpusta da sağlanırsa "genel", tek korpusta sağlanırsa
 "alana özgü" olarak raporlanır.
+- **RQ1 kuralı (seçenek a, Review 2'den sonra):** RQ1'de karar kuralı, uygun sorulardaki
+  **cevap-bağlamda@1024** ile uygulanır. Hit@1024 yardımcı metrik olarak raporlanır ama **veto hakkı yoktur**.
+  - Gerekçe: Hit küçük chunk'ları yapısal olarak cezalandırıyor. İki metrikte birden kazanma şartı, "küçük
+    chunk daha iyi" sonucunu hiçbir zaman üretemezdi.
+  - Interpretation sorularında yalnızca hit ölçülebildiği için o kategorideki RQ1 sonuçları ayrıca, boyut
+    bağımlılığı uyarısıyla verilir ve öneriye temel olmaz.
 
 **Geçerlilik tehditleri (raporda açıkça yer alacak)**
 - LLM ile üretilmiş sorular, kaynak metinle kelime örtüşmesi yüksek olduğu için BM25'i kayırabilir. Soru ile
   gold arasındaki leksikal örtüşmeyi ölçüp raporlayacağız. Sonuçları düşük ve yüksek örtüşmeli sorular için ayrı ayrı da vereceğiz.
 - D1'in gold'u RAGTurk'ün kendi 1000 karakterlik chunk'larından geliyor. Bu kendi chunker'larını kayırabilir.
   RAGTurk'ün chunker'ını da bir koşul olarak dahil ediyoruz.
+- Gold chunk boyutunda olduğu için hit, büyük chunk'ları yapısal olarak kayırıyor (M0 review bulgusu 1).
+  Önlem: RQ1'de ana metrik cevap-bağlamda (yukarıda).
+- Cevap-bağlamda metriği de hafifçe büyük chunk'lara kayık: tek chunk ile 64 token'da ~%89, 1024 token'da
+  ~%100, çünkü küçük chunk'larda cevap chunk sınırında bölünebiliyor. Bu gerçek bir maliyet, metrik hatası değil.
+- Cevap-bağlamda metriği yalnızca cevabı gold içinde birebir geçen sorulara uygulanabiliyor. Bu sorular kısa
+  ve kolay cevaplara doğru kayık olabilir. Dev seti bu metrik için küçük (M0 raporunda).
 
 ## 5. Hesaplama ve LLM'ler (karma)
 
