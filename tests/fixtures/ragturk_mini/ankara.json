@@ -53,7 +53,7 @@
   }
  ],
  "questions": {
-  "total_questions": "4",
+  "total_questions": "5",
   "items": [
    {
     "question": "Türkiye'nin başkenti neresidir?",
@@ -89,6 +89,15 @@
      "c0003"
     ],
     "category": "FACTUAL"
+   },
+   {
+    "question": "Ankara'nın nüfusu ve bölgesi?",
+    "answer": "x",
+    "related_chunk_ids": [
+     "c0001",
+     "c0002"
+    ],
+    "category": "INTERPRETATION"
    }
   ]
  }
