@@ -20,7 +20,7 @@ def _normalize(text: str, chunk: dict) -> tuple[int, int]:
     piece = text[start:end]
     if piece == content:
         return start, end
-    if piece.strip() == content.strip():
+    if piece.strip() and piece.strip() == content.strip():
         lead = len(piece) - len(piece.lstrip())
         trail = len(piece) - len(piece.rstrip())
         return start + lead, end - trail
