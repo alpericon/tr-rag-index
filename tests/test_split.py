@@ -26,7 +26,7 @@ def test_disjoint_and_complete():
 def test_dev_fraction():
     s = split_docs(DOCS, seed=20261125, dev_frac=0.2)
     assert abs(len(s["dev"]) - 200) <= 1
-    s = split_docs(DOCS[:2790], seed=20261125, dev_frac=0.2)
+    s = split_docs([f"d{i}" for i in range(2790)], seed=20261125, dev_frac=0.2)
     assert abs(len(s["dev"]) - 558) <= 1
 
 
