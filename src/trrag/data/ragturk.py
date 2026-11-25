@@ -28,8 +28,12 @@ def _normalize(text: str, chunk: dict) -> tuple[int, int]:
 
 
 def locate_answer(answer: str, gold, text: str) -> tuple[Span, ...]:
-    """Every exact occurrence of the stripped answer that lies inside one gold span (case-sensitive)."""
-    a = answer.strip()
+    """Every exact occurrence of the answer that lies inside one gold span (case-sensitive).
+
+    The answer is stripped of whitespace and of trailing "." / "!" first: many factual answers are written
+    as sentences ("Nysa ailesi.") and would otherwise never match (M0 review 2, finding 2).
+    """
+    a = answer.strip().rstrip(".!").strip()
     if not a:
         return ()
     found = []
