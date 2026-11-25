@@ -4,6 +4,8 @@ Writes results/m0_data_report.{json,md}. No retrieval model is run: the only ran
   - oracle-chunks:  the question's own RAGTurk gold chunks, in file order (sanity: unlimited budget -> 100%)
   - oracle-regions: the merged gold regions themselves (the metric's ceiling at each budget)
   - random:         64 random corpus chunks (the floor), 5 seeds
+  - single-chunk:   fixed-size token windows (64..1024), only the single best window retrieved — shows how
+                    much each metric depends on chunk size (M0 review finding 1)
 Usage: uv run python scripts/check_gold.py
 """
 import json
@@ -13,7 +15,8 @@ from collections import Counter
 from pathlib import Path
 
 from trrag.data.corpus import RAGTURK_DIR, load_ragturk
-from trrag.eval.coverage import coverage_at_budget
+from trrag.data.types import Span
+from trrag.eval.coverage import answer_in_context, coverage_at_budget
 from trrag.eval.tokens import qwen_token_offsets
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,6 +24,22 @@ BUDGETS = [512, 1024, 2048]
 UNLIMITED = 10**9
 RANDOM_SEEDS = [0, 1, 2, 3, 4]
 RANDOM_K = 64
+WINDOW_SIZES = [64, 128, 256, 512, 1024]
+CEILING_BUDGET = 1024
+
+
+def windows(doc_id: str, doc_offsets, n: int) -> list[Span]:
+    """Consecutive windows of n reference tokens over a document (a probe, not an RQ1 chunker)."""
+    o = doc_offsets
+    return [Span(doc_id, o[i][0], o[min(i + n, len(o)) - 1][1]) for i in range(0, len(o), n)]
+
+
+def overlap(s: Span, spans) -> int:
+    return sum(max(0, min(s.end, g.end) - max(s.start, g.start)) for g in spans if g.doc_id == s.doc_id)
+
+
+def contains_answer(s: Span, answer_spans) -> bool:
+    return any(s.doc_id == a.doc_id and s.start <= a.start and a.end <= s.end for a in answer_spans)
 
 
 def pct(values, ps=(50, 90, 99)):
@@ -37,8 +56,14 @@ def offset_kinds():
         text = raw["article"]["content"]
         for c in raw["chunks"]:
             s, e = int(c["start_char"]), int(c["end_char"])
-            kinds["exact" if text[s:e] == c["content"] else "narrowed"] += 1
-    return dict(kinds)
+            piece = text[s:e]
+            if piece == c["content"]:
+                kinds["exact"] += 1
+            elif piece.strip() and piece.strip() == c["content"].strip():
+                kinds["narrowed"] += 1
+            else:
+                kinds["error"] += 1
+    return {k: kinds[k] for k in ("exact", "narrowed", "error")}
 
 
 def rate(results, key):
@@ -105,6 +130,49 @@ def main() -> None:
         floor[str(b)] = {"hit_mean": round(statistics.fmean(per_seed), 3), "per_seed": per_seed}
     report["random_floor"] = floor
 
+    # --- RQ1 second metric: answer text in context (eligible = answer occurs verbatim inside the gold) ---
+    where = {d: k for k in ("dev", "test") for d in split[k]}
+    eligible = [q for q in questions if q.answer_spans]
+    report["answer_eligible"] = {
+        f"{cat}/{s}": sum(1 for q in eligible if q.category == cat and where[q.doc_id] == s)
+        for cat in ("FACTUAL", "INTERPRETATION")
+        for s in ("dev", "test")
+    }
+    report["answer_oracle"] = {
+        str(b): round(
+            100 * statistics.fmean(answer_in_context(list(q.gold), q.answer_spans, b, texts, offsets) for q in eligible),
+            2,
+        )
+        for b in BUDGETS
+    }
+
+    # --- Single best window per size, Hit@1024 under both metrics (review finding 1) ---
+    doc_offsets = {d: offsets(t) for d, t in texts.items()}
+    ceilings = {}
+    for n in WINDOW_SIZES:
+        win = {d: windows(d, doc_offsets[d], n) for d in texts}
+        hit = {"FACTUAL": [], "INTERPRETATION": []}
+        ans = []
+        for q in questions:
+            by_gold = max(win[q.doc_id], key=lambda s: overlap(s, q.gold))
+            hit[q.category].append(coverage_at_budget([by_gold], q.gold, CEILING_BUDGET, texts, offsets).hit)
+            if q.answer_spans:
+                best = max(win[q.doc_id], key=lambda s: (contains_answer(s, q.answer_spans), overlap(s, q.gold)))
+                ans.append(answer_in_context([best], q.answer_spans, CEILING_BUDGET, texts, offsets))
+        both = hit["FACTUAL"] + hit["INTERPRETATION"]
+        ceilings[str(n)] = {
+            "hit/ALL": round(100 * statistics.fmean(both), 2),
+            "hit/FACTUAL": round(100 * statistics.fmean(hit["FACTUAL"]), 2),
+            "hit/INTERPRETATION": round(100 * statistics.fmean(hit["INTERPRETATION"]), 2),
+            "answer_in_context": round(100 * statistics.fmean(ans), 2),
+        }
+    report["single_chunk_ceiling_at_1024"] = ceilings
+
+    # T6 done criteria, checked rather than asserted in prose.
+    assert report["chunk_offsets"]["error"] == 0, report["chunk_offsets"]
+    unlimited = report["oracle"]["oracle_chunks"]["unlimited/ALL"]
+    assert unlimited["hit"] == 100.0 and unlimited["span_recall"] == 100.0, unlimited
+
     out_dir = ROOT / "results"
     out_dir.mkdir(exist_ok=True)
     (out_dir / "m0_data_report.json").write_text(
@@ -128,7 +196,8 @@ def to_markdown(r) -> str:
         f"- Documents: {r['n_docs']:,}; chunks (RAGTurk's own): {r['n_chunks']:,}; questions: {r['n_questions']:,}",
         f"- By category: {r['questions_by_category']}",
         f"- Split (docs): {r['split']['docs']}; split (questions): {r['split']['questions']}",
-        f"- Chunk offsets: {r['chunk_offsets']} (narrowed = stored offsets included whitespace; 0 errors)",
+        f"- Chunk offsets: {r['chunk_offsets']} (narrowed = stored offsets included edge whitespace; "
+        "the script asserts error = 0)",
         "",
         "## Lengths (Qwen3 tokens unless noted)",
         "",
@@ -160,6 +229,29 @@ def to_markdown(r) -> str:
     lines += ["", "| Random (64 chunks, 5 seeds) | Budget | hit mean | per seed |", "|---|---|---|---|"]
     for b, m in r["random_floor"].items():
         lines.append(f"| random | {b} | {m['hit_mean']} | {m['per_seed']} |")
+    lines += [
+        "",
+        "## RQ1 second metric: answer text in context",
+        "",
+        "Eligible questions (stripped answer occurs verbatim inside the gold): "
+        + ", ".join(f"{k} {v}" for k, v in r["answer_eligible"].items()),
+        "",
+        "Oracle (gold regions as the ranking): "
+        + ", ".join(f"B={b}: {v}%" for b, v in r["answer_oracle"].items()),
+        "",
+        "## Chunk-size dependence (M0 review finding 1)",
+        "",
+        f"Fixed-size token windows; only the single best window is retrieved; budget {CEILING_BUDGET}.",
+        "`hit` needs half of the chunk-sized gold region, so small windows cannot reach it alone;",
+        "`answer_in_context` needs only the answer text. RQ1 compares chunkings on both (design §4).",
+        "",
+        "| Window (tokens) | hit ALL | hit FACTUAL | hit INTERPRETATION | answer_in_context |",
+        "|---|---|---|---|---|",
+    ]
+    for n, m in r["single_chunk_ceiling_at_1024"].items():
+        lines.append(
+            f"| {n} | {m['hit/ALL']} | {m['hit/FACTUAL']} | {m['hit/INTERPRETATION']} | {m['answer_in_context']} |"
+        )
     return "\n".join(lines) + "\n"
 
 

@@ -147,3 +147,23 @@ Yarım gün ile bir gün arası. Uzun süren tek adım indirme olabilir: 2.790 k
 - **Süreç notu:** Bir `(green)` commit'i başarısız bir testle atıldı. Sebep, `pytest | tail` zincirinde çıkış
   kodunun kaybolmasıydı. Bir sonraki commit testi düzeltti. Bundan sonra commit'ler yalnızca pytest'in kendi
   çıkış koduna bağlanacak.
+
+### Review 1 (`ren-reviewer`, 2026-11-25): REJECT, düzeltildi
+
+- **HIGH, bulgu 1, metriğin chunk boyutuna bağımlılığı:** Gold chunk boyutunda geniş, ve hit bu bölgenin
+  yarısını istiyor. Yalnızca en iyi tek chunk getirildiğinde Hit@1024: 64 token'da %1.4, 128'de %9.4, 256'da
+  %68.0, 512'de %99.95 (reviewer ölçtü, ben yeniden çalıştırıp doğruladım). Bu, RQ1'in "büyük chunk daha iyi"
+  sonucunu metrik yüzünden üretebileceği anlamına geliyor.
+  - **Karar (Alper, seçenek A):** RQ1 için ikinci bir metrik eklendi: cevap-bağlamda@B (`answer_in_context`,
+    `Question.answer_spans`). Bir chunking yalnızca iki metrikte de kazanırsa önerilir. Tek chunk tavanları
+    M0 raporuna eklendi. RQ2–RQ5 bu biastan etkilenmiyor.
+- **LOW, bulgu 2:** Yalnızca boşluktan oluşan chunk içeriği yükleyicide ters bir span üretebiliyordu (veride 0
+  vaka). Test-first düzeltildi.
+- **LOW, bulgu 3:** Rapordaki "0 hata" ifadesi sabit yazılmıştı. Artık script hata sayısını açıkça hesaplıyor
+  ve T6 kriterlerini (`error == 0`, oracle sınırsız hit = %100) assert ediyor.
+- **LOW, bulgu 4:** `abe4591` commit mesajı rastgele tabanı "%0" diyor; gerçek değer %0.008–0.012. Commit
+  geçmişi değiştirilmedi, düzeltme bu not. Doküman içi rastgele taban M2'de eklenecek.
+- **LOW, bulgu 5:** Metrik review'dan önce "donduruldu" olarak işaretlenmişti. Ayrıca T5'teki imza
+  `(ranked, gold, budget, count_tokens)` olarak planlanmıştı, uygulamada
+  `(ranked, gold, budget, texts, token_offsets, threshold)` oldu, çünkü kesme noktası için metin ve token
+  offset'leri gerekiyor. Dondurma ancak Review 2 temiz geçerse kesinleşir.
