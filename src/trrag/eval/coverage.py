@@ -73,3 +73,26 @@ def coverage_at_budget(
         span_recall=recall,
         tokens_used=used,
     )
+
+
+def answer_in_context(
+    ranked: Sequence[Span],
+    answer_spans: Sequence[Span],
+    budget: int,
+    texts: Mapping[str, str],
+    token_offsets: TokenOffsets,
+) -> bool:
+    """RQ1 second metric: is at least one in-gold answer occurrence fully inside the budgeted context?
+
+    Unlike `hit`, this does not ask for half of the (chunk-sized) gold region, so small chunks are not
+    penalized for leaving out gold text that is not the answer (M0 review finding 1). Only questions whose
+    answer occurs verbatim inside the gold are eligible.
+    """
+    if not answer_spans:
+        raise ValueError("question is not eligible: no answer occurrence inside the gold")
+    taken, _ = fill_context(ranked, budget, texts, token_offsets)
+    covered = merge_spans(taken)
+    return any(
+        any(c.doc_id == a.doc_id and c.start <= a.start and a.end <= c.end for c in covered)
+        for a in answer_spans
+    )
