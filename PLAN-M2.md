@@ -1,6 +1,6 @@
 # M2 planı: RQ1–RQ3 retrieval ızgarası (D1, yalnızca dev)
 
-**Durum: ONAYLANDI 2026-11-25.** embeddinggemma çıkarıldı (Alper'in kararı), RQ3'te 5 model var.
+**Durum: ONAYLANDI 2026-11-25; TAMAMLANDI 2026-11-26 (T9 review APPROVE, bulgular düzeltildi).** embeddinggemma çıkarıldı, RQ3'te 5 model var.
 Tasarım: [docs/design.md](docs/design.md); metrikler dondurulmuş (§4).
 
 ## Neden
