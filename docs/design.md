@@ -101,8 +101,9 @@ retrieval sonucu görülmeden verildi.
   - **Ana değer B=512** (2026-11-26'da 1024'ten değiştirildi, aşağıda). İkincil değerler B=1024 ve B=2048.
     Oracle tavanları M0 raporunda (B=512'de %99.8).
   - **Neden 512 (M2 smoke testi, Alper onayladı, seçenek A):** Dev sorularının %49.8'inde doküman 1024 token'a
-    tamamen sığıyor. Bu yüzden doğru dokümanın chunk'ları rastgele sıralansa bile Hit@1024 %81 çıkıyor ve
-    chunking ile doküman içi sıralamanın etkisini ölçecek alan ~%19'a iniyor. B=512'de bu taban %53–58.
+    tamamen sığıyor. Bu yüzden doğru dokümanın chunk'ları rastgele sıralansa bile Hit@1024 %80–85 çıkıyor ve
+    chunking ile doküman içi sıralamanın etkisini ölçecek alan ~%15–20'ye iniyor. B=512'de bu taban %53–61
+    (fixed-1024'te %71). Değerler tüm dev setinde, M2 sonuçlarından.
     Değişikliğin gerekçesi, hiçbir konfigürasyonu tercih etmeyen doküman içi rastgele tabandır. Ancak smoke
     testte 3 chunking için 100 soruluk BM25 sonuçları B=1024'te görülmüştü; bu not şeffaflık için burada.
   - Her tabloda **doküman içi rastgele taban** da raporlanır.
