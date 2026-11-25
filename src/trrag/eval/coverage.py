@@ -14,6 +14,7 @@ TokenOffsets = Callable[[str], list[tuple[int, int]]]
 
 @dataclass(frozen=True)
 class CoverageResult:
+    hit: bool  # PRIMARY (design §4, option A): >= threshold of all gold chars, the question's spans pooled
     hit_all: bool  # every gold region covered >= threshold
     hit_any: bool  # at least one gold region covered >= threshold
     span_recall: float  # covered gold chars / all gold chars
@@ -64,9 +65,11 @@ def coverage_at_budget(
     regions = merge_spans(gold)
     overlaps = [_overlap(g, covered) for g in regions]
     hits = [o / len(g) >= threshold for o, g in zip(overlaps, regions)]
+    recall = sum(overlaps) / sum(len(g) for g in regions)
     return CoverageResult(
+        hit=recall >= threshold,
         hit_all=all(hits),
         hit_any=any(hits),
-        span_recall=sum(overlaps) / sum(len(g) for g in regions),
+        span_recall=recall,
         tokens_used=used,
     )
