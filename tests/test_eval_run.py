@@ -89,3 +89,19 @@ def test_assert_dev_only_rejects_test_questions():
     assert_dev_only(["d#q0", "d#q1"], split)
     with pytest.raises(ValueError, match="e#q0"):
         assert_dev_only(["d#q0", "e#q0"], split)
+
+
+def test_evaluate_records_secondary_budgets():
+    # Primary budget 512 (design §4 after the M2 smoke test); 1024/2048 are recorded as secondary metrics.
+    recs = evaluate(QS, SPANS, {"d#q0": [1, 0, 2], "d#q1": [0, 1, 2]}, TEXTS, ws, budget=3, secondary=(9,))
+    r0, r1 = recs
+    assert r1["hit"] is False and r1["hit@9"] is True  # 3+3+3 tokens reach "g h i" = 5 of 7 gold chars
+    assert r0["answer@9"] is True and r1["answer@9"] is None
+    s = summarize(recs)
+    assert s["ALL"]["hit@9"] == 100.0 and s["ALL"]["answer@9"] == 100.0
+
+
+def test_default_budget_is_512():
+    from trrag.eval.run import BUDGET, SECONDARY_BUDGETS
+
+    assert BUDGET == 512 and SECONDARY_BUDGETS == (1024, 2048)
