@@ -98,3 +98,28 @@ def test_hybrid_name_parsing():
 
     assert parse_hybrid("hybrid:bm25-stem+bge-m3") == ["bm25-stem", "bge-m3"]
     assert parse_hybrid("bm25-raw") is None
+
+
+def test_random_baselines_do_not_depend_on_question_order():
+    # M2 review MEDIUM: glob order differs between Windows and WSL; baselines must not depend on it.
+    rev = list(reversed(QS))
+    assert random_within_doc(SPANS, QS, seed=3) == random_within_doc(SPANS, rev, seed=3)
+    assert random_corpus(SPANS, QS, seed=3, k=4) == random_corpus(SPANS, rev, seed=3, k=4)
+
+
+def test_load_ragturk_orders_by_id_not_by_filesystem():
+    from pathlib import Path
+
+    from trrag.data.corpus import load_ragturk
+
+    fix = Path(__file__).parent / "fixtures" / "ragturk_mini"
+    import shutil, tempfile
+
+    with tempfile.TemporaryDirectory() as d:
+        shutil.copy(fix / "ankara.json", Path(d) / "B.json")
+        data = __import__("json").loads((fix / "ankara.json").read_text(encoding="utf-8"))
+        data["article"]["id"] = "aaa_0001"
+        (Path(d) / "a.json").write_text(__import__("json").dumps(data, ensure_ascii=False), encoding="utf-8")
+        docs, _, qs = load_ragturk(Path(d))
+    assert list(docs) == ["aaa_0001", "ankara_0001"]
+    assert [q.qid for q in qs] == sorted(q.qid for q in qs)

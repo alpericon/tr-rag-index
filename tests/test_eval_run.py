@@ -107,3 +107,16 @@ def test_default_budget_is_512():
     from trrag.eval.run import BUDGET, SECONDARY_BUDGETS
 
     assert BUDGET == 512 and SECONDARY_BUDGETS == (1024, 2048)
+
+
+def test_result_file_names_keep_dots_in_model_ids():
+    # M2 review LOW: with_suffix cut "Qwen3-Embedding-0.6B" at ".6B" (fixed in 4989cb1).
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+    from run_m2 import result_paths
+
+    jsonl, summary = result_paths(Path("out"), "struct-256", "Qwen/Qwen3-Embedding-0.6B")
+    assert jsonl.name == "struct-256__Qwen__Qwen3-Embedding-0.6B.jsonl"
+    assert summary.name == "struct-256__Qwen__Qwen3-Embedding-0.6B.summary.json"
