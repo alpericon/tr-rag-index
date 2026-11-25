@@ -1,0 +1,115 @@
+{
+ "BAAI/bge-m3": {
+  "dtype": "torch.float16",
+  "max_seq_length": 8192,
+  "tokenizer_max": 8192,
+  "prompts": {
+   "query": "",
+   "document": ""
+  },
+  "default_prompt_name": null,
+  "configured": {
+   "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+   "max_tokens": 8192,
+   "dtype": "float16"
+  },
+  "effective_max_tokens": 8192,
+  "dim": 1024,
+  "load_seconds": 248.8,
+  "sim_relevant": 0.728,
+  "sim_irrelevant": 0.4507,
+  "norms_ok": true,
+  "peak_vram_gib": 1.07
+ },
+ "intfloat/multilingual-e5-large": {
+  "dtype": "torch.float16",
+  "max_seq_length": 512,
+  "tokenizer_max": 512,
+  "prompts": {
+   "query": "",
+   "document": ""
+  },
+  "default_prompt_name": null,
+  "configured": {
+   "revision": "3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3",
+   "max_tokens": 512,
+   "dtype": "float16",
+   "query_prefix": "query: ",
+   "doc_prefix": "passage: "
+  },
+  "effective_max_tokens": 512,
+  "dim": 1024,
+  "load_seconds": 396.7,
+  "sim_relevant": 0.8945,
+  "sim_irrelevant": 0.7622,
+  "norms_ok": true,
+  "peak_vram_gib": 1.07
+ },
+ "Qwen/Qwen3-Embedding-0.6B": {
+  "dtype": "torch.bfloat16",
+  "max_seq_length": 8192,
+  "tokenizer_max": 8192,
+  "prompts": {
+   "query": "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:",
+   "document": ""
+  },
+  "default_prompt_name": null,
+  "configured": {
+   "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+   "max_tokens": 8192,
+   "dtype": "bfloat16",
+   "query_prompt_name": "query"
+  },
+  "effective_max_tokens": 8192,
+  "dim": 1024,
+  "load_seconds": 153.6,
+  "sim_relevant": 0.7313,
+  "sim_irrelevant": 0.5106,
+  "norms_ok": true,
+  "peak_vram_gib": 2.16
+ },
+ "newmindai/Mursit-Large-TR-Retrieval": {
+  "dtype": "torch.bfloat16",
+  "max_seq_length": 2048,
+  "tokenizer_max": 2048,
+  "prompts": {
+   "query": "",
+   "document": ""
+  },
+  "default_prompt_name": null,
+  "configured": {
+   "revision": "eb97c09f1dc97d531f8a42e9e8bb966f84e12768",
+   "max_tokens": 2048,
+   "dtype": "bfloat16"
+  },
+  "effective_max_tokens": 2048,
+  "dim": 1024,
+  "load_seconds": 214.4,
+  "sim_relevant": 0.8794,
+  "sim_irrelevant": 0.3543,
+  "norms_ok": true,
+  "peak_vram_gib": 2.91
+ },
+ "trmteb/turkish-embedding-model": {
+  "dtype": "torch.float16",
+  "max_seq_length": 512,
+  "tokenizer_max": 512,
+  "prompts": {
+   "query": "",
+   "document": ""
+  },
+  "default_prompt_name": null,
+  "configured": {
+   "revision": "b4f74908c081f421891881f016056a6e3971d9f5",
+   "max_tokens": 512,
+   "dtype": "float16"
+  },
+  "effective_max_tokens": 512,
+  "dim": 768,
+  "load_seconds": 64.1,
+  "sim_relevant": 0.8145,
+  "sim_irrelevant": 0.3062,
+  "norms_ok": true,
+  "peak_vram_gib": 3.15
+ }
+}
