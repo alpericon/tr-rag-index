@@ -1,0 +1,148 @@
+{
+ "n_docs": 2790,
+ "n_chunks": 24103,
+ "n_questions": 5579,
+ "questions_by_category": {
+  "FACTUAL": 2968,
+  "INTERPRETATION": 2611
+ },
+ "split": {
+  "docs": {
+   "dev": 558,
+   "test": 2232
+  },
+  "questions": {
+   "dev": 1116,
+   "test": 4463
+  }
+ },
+ "chunk_offsets": {
+  "narrowed": 10465,
+  "exact": 13638
+ },
+ "doc_chars": {
+  "p50": 2866,
+  "p90": 9224,
+  "p99": 29696,
+  "mean": 4679.8,
+  "max": 61457
+ },
+ "doc_tokens": {
+  "p50": 1013,
+  "p90": 3127,
+  "p99": 10431,
+  "mean": 1621.6,
+  "max": 20436
+ },
+ "chunk_tokens": {
+  "p50": 206,
+  "p90": 353,
+  "p99": 440,
+  "mean": 208.6,
+  "max": 907
+ },
+ "gold_chunks_per_question": {
+  "1": 2790,
+  "2": 1099,
+  "3": 1690
+ },
+ "gold_regions_per_question": {
+  "1": 3296,
+  "2": 1672,
+  "3": 611
+ },
+ "gold_region_chars": {
+  "p50": 990,
+  "p90": 1606,
+  "p99": 2600,
+  "mean": 866.3,
+  "max": 2600
+ },
+ "gold_region_tokens": {
+  "p50": 314,
+  "p90": 547,
+  "p99": 858,
+  "mean": 300.2,
+  "max": 1327
+ },
+ "gold_tokens_per_question": {
+  "p50": 367,
+  "p90": 758,
+  "p99": 928,
+  "mean": 455.9,
+  "max": 1362
+ },
+ "oracle": {
+  "oracle_chunks": {
+   "unlimited": {
+    "hit_all": 100.0,
+    "hit_any": 100.0,
+    "span_recall": 100.0
+   },
+   "512": {
+    "hit_all": 88.94,
+    "hit_any": 98.94,
+    "span_recall": 89.9
+   },
+   "1024": {
+    "hit_all": 99.98,
+    "hit_any": 100.0,
+    "span_recall": 99.93
+   },
+   "2048": {
+    "hit_all": 100.0,
+    "hit_any": 100.0,
+    "span_recall": 100.0
+   }
+  },
+  "oracle_regions": {
+   "512": {
+    "hit_all": 90.45,
+    "hit_any": 99.93,
+    "span_recall": 91.68
+   },
+   "1024": {
+    "hit_all": 99.98,
+    "hit_any": 100.0,
+    "span_recall": 99.99
+   },
+   "2048": {
+    "hit_all": 100.0,
+    "hit_any": 100.0,
+    "span_recall": 100.0
+   }
+  }
+ },
+ "random_floor": {
+  "512": {
+   "hit_all_mean": 0.0,
+   "per_seed": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "1024": {
+   "hit_all_mean": 0.0,
+   "per_seed": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "2048": {
+   "hit_all_mean": 0.0,
+   "per_seed": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ }
+}
