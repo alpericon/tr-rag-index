@@ -55,7 +55,7 @@ TEXTS = ["aaaa aaaa", "bbbb bbbb", "cccc"]
 
 def test_dense_ranks_by_cosine(tmp_path):
     idx = DenseIndex(FakeEncoder(), SPANS, TEXTS, cache_dir=tmp_path)
-    ids, scores = idx.search(["bbbb"], k=3)
+    ids, scores = idx.search(["bbbb bbbb"], k=3)  # identical text -> cosine 1
     assert ids[0][0] == 1
     assert scores[0][0] == pytest.approx(1.0, abs=1e-3)
 
