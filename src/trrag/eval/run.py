@@ -14,11 +14,11 @@ SECONDARY_BUDGETS = (1024, 2048)
 
 
 def assert_dev_only(qids: Sequence[str], split: Mapping[str, Sequence[str]]) -> None:
-    """Fail loudly if any question comes from a test-split article (design §3: test is run once, in M5)."""
-    test_docs = set(split["test"])
-    leaked = [q for q in qids if q.split("#")[0] in test_docs]
+    """Fail loudly unless every question comes from a dev-split article (design §3: test is run once, in M5)."""
+    dev_docs = set(split["dev"])
+    leaked = [q for q in qids if q.split("#")[0] not in dev_docs]
     if leaked:
-        raise ValueError(f"test-split questions passed to a dev run: {leaked[:5]}")
+        raise ValueError(f"non-dev questions passed to a dev run: {leaked[:5]}")
 
 
 def evaluate(questions: Sequence[Question], spans: Sequence[Span], rankings: Mapping[str, Sequence[int]],

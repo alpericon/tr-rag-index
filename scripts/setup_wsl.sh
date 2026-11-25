@@ -15,6 +15,8 @@ uv pip install --python "$VENV/bin/python" -c "$REPO/constraints-gpu.txt" -e "$R
 "$VENV/bin/python" - <<'EOF'
 import importlib, torch
 print("torch", torch.__version__, "cuda", torch.version.cuda, "available", torch.cuda.is_available())
+if not torch.cuda.is_available():
+    raise SystemExit("CUDA is not available in this venv; stopping")
 if torch.cuda.is_available():
     print("device", torch.cuda.get_device_name(0), round(torch.cuda.get_device_properties(0).total_memory / 2**30, 1), "GiB")
 for m in ["sentence_transformers", "transformers", "bm25s", "Stemmer", "zeyrek", "numpy", "scipy"]:

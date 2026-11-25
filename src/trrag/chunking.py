@@ -1,4 +1,6 @@
-"""Chunkers (PLAN-M2 T3). Every chunker returns sorted character Spans without edge whitespace.
+"""Chunkers (PLAN-M2 T3). Every chunker returns sorted, non-empty character Spans. Fixed windows follow token
+boundaries, so with byte-level BPE a window can start with the space its first token carries; struct chunks
+start and end on sentence boundaries.
 
 Token counts use the caller's token offsets for the whole document (the Qwen3 reference tokenizer in practice).
 """
@@ -7,9 +9,10 @@ import re
 
 from trrag.data.types import Span
 
-# Inline wiki heading: a run of "=", a space, text, a space, the same run, delimited by whitespace.
-# ("a = b = c" would also match; it then only starts a new section there, which is harmless.)
-HEADING = re.compile(r"(?<!\S)(=+) [^=]+? \1(?!\S)")
+# Inline wiki heading: a run of "=", a space, at most 100 characters, a space, the same run, delimited by
+# whitespace. The cap keeps long math fragments ("= ∑ ... =") from matching; a short "a = b = c" can still
+# match, which only starts a new section there.
+HEADING = re.compile(r"(?<!\S)(=+) [^=\n]{1,100}? \1(?!\S)")
 # Sentence end: . ! or ? followed by whitespace and an uppercase letter, digit or opening quote/bracket.
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ0-9\"“'(])")
 
@@ -70,20 +73,19 @@ def struct_chunks(doc_id: str, text: str, offsets, n: int) -> list[Span]:
     out: list[Span] = []
     for sentences in _units(text):
         cur_start = cur_end = None
-        cur_tokens = 0
         for s, e in sentences:
-            k = len(tokens_in(s, e))
-            if k > n:
+            if len(tokens_in(s, e)) > n:
                 if cur_start is not None:
                     out.append(Span(doc_id, cur_start, cur_end))
-                    cur_start, cur_tokens = None, 0
+                    cur_start = None
                 out.extend(fixed_windows(doc_id, tokens_in(s, e), n))
-            elif cur_start is not None and cur_tokens + k <= n:
-                cur_end, cur_tokens = e, cur_tokens + k
+            elif cur_start is not None and len(tokens_in(cur_start, e)) <= n:
+                # Count the packed range itself: the tokenizer also emits tokens between sentences.
+                cur_end = e
             else:
                 if cur_start is not None:
                     out.append(Span(doc_id, cur_start, cur_end))
-                cur_start, cur_end, cur_tokens = s, e, k
+                cur_start, cur_end = s, e
         if cur_start is not None:
             out.append(Span(doc_id, cur_start, cur_end))
     return out

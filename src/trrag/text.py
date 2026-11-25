@@ -19,7 +19,8 @@ class Lemmatizer:
     """Maps each word to one lemma, analysing every distinct word form once.
 
     `parse(word) -> list of lemma strings` (empty if unknown). Choice among several lemmas: Turkish-lowercase,
-    deduplicate, then shortest, then alphabetical. An unknown word is kept as it is.
+    deduplicate, then longest, then alphabetical (the shortest
+    over-conflates: türkiye -> türki, yazdı -> yaz instead of yazmak; M2 review). An unknown word is kept as it is.
     """
 
     def __init__(self, parse: Callable[[str], list[str]]):
@@ -28,7 +29,7 @@ class Lemmatizer:
 
     def lemma(self, word: str) -> str:
         if word not in self._cache:
-            options = sorted({tr_lower(x) for x in self._parse(word)}, key=lambda x: (len(x), x))
+            options = sorted({tr_lower(x) for x in self._parse(word)}, key=lambda x: (-len(x), x))
             self._cache[word] = options[0] if options else word
         return self._cache[word]
 
