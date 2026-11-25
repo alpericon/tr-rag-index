@@ -338,6 +338,9 @@ def report_rq3():
         lines.append(f"| {r} | {m['model']['dtype']} | {m['model']['max_seq_length']} | {m['n_truncated']} | {m['index_seconds']} |")
     lines += ["", "## Paired hit@512 vs bge-m3", ""]
     lines += paired_table(records, [((c, r), (c, "bge-m3")) for r in DENSE if r != "bge-m3"], "hit")
+    for metric, label in (("hit", "hit@512"), ("answer_in_context", "answer@512")):
+        lines += ["", f"## Paired {label}: final hybrid vs the selected embedder", ""]
+        lines += paired_table(records, [((c, final), (c, best))], metric)
     cands = [x for x in (sel["rq2_sparse"], best, final) if (c, x) in summaries]
     base = pick_best({x: summaries[(c, x)] for x in cands}, cands, "hit")
     lines += ["", f"**Selected embedder: `{best}`. Final hybrid: `{final}`. M3 base (best of sparse / dense / hybrid "

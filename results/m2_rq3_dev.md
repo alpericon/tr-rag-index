@@ -31,4 +31,16 @@ Paired tests are exact McNemar with Holm correction, reported as description onl
 | struct-256 / newmindai/Mursit-Large-TR-Retrieval | struct-256 / bge-m3 | 1116 | 25 | 139 | 0.0000 | 0.0000 |
 | struct-256 / trmteb/turkish-embedding-model | struct-256 / bge-m3 | 1116 | 26 | 237 | 0.0000 | 0.0000 |
 
+## Paired hit@512: final hybrid vs the selected embedder
+
+| Candidate | Reference | n | wins | losses | p | p (Holm) |
+|---|---|---|---|---|---|---|
+| struct-256 / hybrid:bm25-lemma+intfloat/multilingual-e5-large | struct-256 / intfloat/multilingual-e5-large | 1116 | 47 | 79 | 0.0055 | 0.0055 |
+
+## Paired answer@512: final hybrid vs the selected embedder
+
+| Candidate | Reference | n | wins | losses | p | p (Holm) |
+|---|---|---|---|---|---|---|
+| struct-256 / hybrid:bm25-lemma+intfloat/multilingual-e5-large | struct-256 / intfloat/multilingual-e5-large | 332 | 11 | 5 | 0.2101 | 0.2101 |
+
 **Selected embedder: `intfloat/multilingual-e5-large`. Final hybrid: `hybrid:bm25-lemma+intfloat/multilingual-e5-large`. M3 base (best of sparse / dense / hybrid by hit@512): `intfloat/multilingual-e5-large`**

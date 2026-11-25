@@ -12,8 +12,8 @@ Paired tests are exact McNemar with Holm correction, reported as description onl
 | struct-256 | hybrid:bm25-raw+bge-m3 | **79.84** | 94.28 | 93.98 | 88.09 | 70.38 | 0.7767 | 0.926 | 89.87 | 96.99 |
 | struct-256 | hybrid:bm25-stem+bge-m3 | **81.63** | 94.58 | 94.31 | 89.43 | 72.69 | 0.783 | 0.9299 | 90.59 | 97.29 |
 | struct-256 | hybrid:bm25-lemma+bge-m3 | **81.18** | 93.98 | 93.98 | 87.92 | 73.46 | 0.7844 | 0.9299 | 90.32 | 96.69 |
-| struct-256 | random-doc | **54.57** | 57.83 | 56.86 | 54.19 | 55.0 | 0.5425 | 0.5363 | 82.8 | 81.33 |
-| struct-256 | random-corpus | **0.0** | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0002 | 0.0 | 0.0 |
+| struct-256 | random-doc | **54.39** | 59.04 | 57.19 | 54.7 | 54.04 | 0.5425 | 0.5348 | 82.89 | 83.43 |
+| struct-256 | random-corpus | **0.0** | 0.0 | 0.0 | 0.0 | 0.0 | 0.0004 | 0.0008 | 0.0 | 0.0 |
 
 ## Paired hit@512 vs bm25-raw
 
