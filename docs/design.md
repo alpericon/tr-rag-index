@@ -30,16 +30,21 @@ etkisi ne? Her karşılaştırma eşleştirilmiş anlamlılık testiyle yapılac
 ## 2. Araştırma soruları
 
 - **RQ1, chunking:** Sabit boyut, yapıya duyarlı (Wikipedia'da başlık, mevzuatta *madde*) ve boyut taraması (~256/512/1024 token).
-  Ana metrik cevap-bağlamda@1024, hit yardımcı metrik (§4).
+  Ana metrik cevap-bağlamda@512, hit yardımcı metrik (§4).
 - **RQ2, Türkçe sparse:** BM25 üç varyantla: ham token, Snowball Türkçe stemmer, lemma (Zeyrek/Zemberek).
   Ayrıca dense ile hybrid (RRF).
-- **RQ3, embedding:** Çok dilli modeller (`bge-m3`, `multilingual-e5-large`, `Qwen3-Embedding-0.6B`,
-  `embeddinggemma`) ve Türkçeye özel modeller (`Mursit-Large-TR-Retrieval`, TR-MTEB modeli; isimler M0'da teyit edilecek).
+- **RQ3, embedding:** Çok dilli modeller (`bge-m3`, `multilingual-e5-large`, `Qwen3-Embedding-0.6B`) ve
+  Türkçeye özel modeller (`Mursit-Large-TR-Retrieval`, `trmteb/turkish-embedding-model`).
+  - `embeddinggemma` (RAGTurk'ün embedder'ı) 2026-11-25'te kapsamdan çıkarıldı (Alper'in kararı): lisans
+    onayı (gated) gerektiriyor ve proje RAGTurk ile doğrudan karşılaştırmayı hedeflemiyor. İleride ek bir koşu
+    olarak eklenebilir.
 - **RQ4, bağlam ekleme:** Contextual retrieval (LLM her chunk'a doküman bağlamı yazar) ve late chunking
   (uzun bağlamlı embedder ile önce dokümanı embed edip sonra chunk'lara pool etmek). Karşılaştırma tabanı en iyi RQ1–3 konfigürasyonu.
 - **RQ5, reranker:** İngilizce `ms-marco-MiniLM` (RAGTurk'ün kullandığı), çok dilli `bge-reranker-v2-m3` ve `Qwen3-Reranker-0.6B`.
-- **Faz 2, uçtan uca:** En iyi 2–3 konfigürasyon ile RAGTurk'ün "Recommended Default"una yakın bir referans
-  hattın cevap doğruluğu karşılaştırması.
+- **Faz 2, uçtan uca:** En iyi 2–3 konfigürasyonun cevap doğruluğu, **basit bir taban** ile karşılaştırılır.
+  Taban: sabit chunk'lar ve tek bir embedder, reranker yok. (2026-11-25: RAGTurk'e yakın referans hat yerine
+  bu taban kullanılıyor; proje RAGTurk ile doğrudan karşılaştırmayı hedeflemiyor, RAGTurk ilgili çalışma olarak
+  anlatılır.)
 
 ## 3. Veri
 
@@ -93,7 +98,15 @@ retrieval sonucu görülmeden verildi.
   - İlk uygulamada boşluklar bölgeye katılıyordu ve iki sağlama vakası başarısız oldu (`= X =` biçiminde tek
     `=`'li başlık; 120 karakterlik başlık bloğu yüzünden gold chunk'ların kendisinin yalnızca %47.6 kapsaması).
     Toplamı tek grup olarak almak aynı niyeti regex'e ihtiyaç duymadan karşılıyor.
-  - **Ana değer B=1024.** İkincil değerler B=512 ve B=2048. Oracle tavanları M0 raporunda.
+  - **Ana değer B=512** (2026-11-26'da 1024'ten değiştirildi, aşağıda). İkincil değerler B=1024 ve B=2048.
+    Oracle tavanları M0 raporunda (B=512'de %99.8).
+  - **Neden 512 (M2 smoke testi, Alper onayladı, seçenek A):** Dev sorularının %49.8'inde doküman 1024 token'a
+    tamamen sığıyor. Bu yüzden doğru dokümanın chunk'ları rastgele sıralansa bile Hit@1024 %80–85 çıkıyor ve
+    chunking ile doküman içi sıralamanın etkisini ölçecek alan ~%15–20'ye iniyor. B=512'de bu taban %53–61
+    (fixed-1024'te %71). Değerler tüm dev setinde, M2 sonuçlarından.
+    Değişikliğin gerekçesi, hiçbir konfigürasyonu tercih etmeyen doküman içi rastgele tabandır. Ancak smoke
+    testte 3 chunking için 100 soruluk BM25 sonuçları B=1024'te görülmüştü; bu not şeffaflık için burada.
+  - Her tabloda **doküman içi rastgele taban** da raporlanır.
 - **RQ1'in ana metriği, cevap-bağlamda@B (`answer_in_context`):** Cevap metninin gold içindeki bir geçişi
   bütçeli bağlama **tamamen** giriyor mu?
   - Uygun sorular: cevap (boşluklar ve sondaki `.`/`!` atılarak) gold içinde birebir geçiyorsa. Bunlar neredeyse
@@ -114,11 +127,11 @@ retrieval sonucu görülmeden verildi.
 - Ikili metriklerde McNemar testi, sürekli metriklerde eşleştirilmiş bootstrap ile %95 güven aralığı.
 - Aynı RQ içindeki karşılaştırmalara Holm düzeltmesi uygulanır.
 
-**Karar kuralı (önceden kayıtlı).** Bir teknik ancak şu durumda **önerilir**: test setinde Hit@1024'ü ≥2 puan
+**Karar kuralı (önceden kayıtlı).** Bir teknik ancak şu durumda **önerilir**: test setinde Hit@512'yi ≥2 puan
 artırıyor ve Holm düzeltmeli p<0.05. Her iki korpusta da sağlanırsa "genel", tek korpusta sağlanırsa
 "alana özgü" olarak raporlanır.
 - **RQ1 kuralı (seçenek a, Review 2'den sonra):** RQ1'de karar kuralı, uygun sorulardaki
-  **cevap-bağlamda@1024** ile uygulanır. Hit@1024 yardımcı metrik olarak raporlanır ama **veto hakkı yoktur**.
+  **cevap-bağlamda@512** ile uygulanır. Hit@512 yardımcı metrik olarak raporlanır ama **veto hakkı yoktur**.
   - Gerekçe: Hit küçük chunk'ları yapısal olarak cezalandırıyor. İki metrikte birden kazanma şartı, "küçük
     chunk daha iyi" sonucunu hiçbir zaman üretemezdi.
   - Interpretation sorularında yalnızca hit ölçülebildiği için o kategorideki RQ1 sonuçları ayrıca, boyut

@@ -17,4 +17,8 @@ def load_ragturk(directory: Path = RAGTURK_DIR):
         docs[doc.doc_id] = doc
         chunks += cs
         questions += qs
+    # Order by id, not by filesystem: glob order differs between Windows and WSL (M2 review).
+    docs = dict(sorted(docs.items()))
+    chunks.sort(key=lambda c: (c.doc_id, c.start, c.end, c.chunk_id))
+    questions.sort(key=lambda q: q.qid)
     return docs, chunks, questions
