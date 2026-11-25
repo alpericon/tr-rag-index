@@ -238,10 +238,14 @@
   }
  },
  "answer_eligible": {
-  "FACTUAL/dev": 201,
-  "FACTUAL/test": 840,
+  "FACTUAL/dev": 332,
+  "FACTUAL/test": 1273,
   "INTERPRETATION/dev": 0,
-  "INTERPRETATION/test": 0
+  "INTERPRETATION/test": 2
+ },
+ "answer_eligible_single_occurrence": {
+  "dev": 299,
+  "test": 1173
  },
  "answer_oracle": {
   "512": 100.0,
@@ -253,31 +257,36 @@
    "hit/ALL": 1.42,
    "hit/FACTUAL": 1.65,
    "hit/INTERPRETATION": 1.15,
-   "answer_in_context": 89.24
+   "answer_in_context": 88.55,
+   "answer_in_context_single": 87.5
   },
   "128": {
    "hit/ALL": 9.43,
    "hit/FACTUAL": 12.13,
    "hit/INTERPRETATION": 6.36,
-   "answer_in_context": 94.62
+   "answer_in_context": 94.77,
+   "answer_in_context_single": 94.29
   },
   "256": {
    "hit/ALL": 68.04,
    "hit/FACTUAL": 97.61,
    "hit/INTERPRETATION": 34.43,
-   "answer_in_context": 98.17
+   "answer_in_context": 97.88,
+   "answer_in_context_single": 97.69
   },
   "512": {
    "hit/ALL": 99.95,
    "hit/FACTUAL": 99.97,
    "hit/INTERPRETATION": 99.92,
-   "answer_in_context": 99.62
+   "answer_in_context": 99.32,
+   "answer_in_context_single": 99.25
   },
   "1024": {
    "hit/ALL": 100.0,
    "hit/FACTUAL": 100.0,
    "hit/INTERPRETATION": 100.0,
-   "answer_in_context": 99.9
+   "answer_in_context": 99.88,
+   "answer_in_context_single": 99.86
   }
  }
 }

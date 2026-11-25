@@ -138,6 +138,11 @@ def main() -> None:
         for cat in ("FACTUAL", "INTERPRETATION")
         for s in ("dev", "test")
     }
+    # Robustness subset (review 2, finding 3): the answer occurs exactly once inside the gold, so an
+    # incidental repeat (e.g. a year) cannot score the hit.
+    report["answer_eligible_single_occurrence"] = {
+        s: sum(1 for q in eligible if len(q.answer_spans) == 1 and where[q.doc_id] == s) for s in ("dev", "test")
+    }
     report["answer_oracle"] = {
         str(b): round(
             100 * statistics.fmean(answer_in_context(list(q.gold), q.answer_spans, b, texts, offsets) for q in eligible),
@@ -152,19 +157,23 @@ def main() -> None:
     for n in WINDOW_SIZES:
         win = {d: windows(d, doc_offsets[d], n) for d in texts}
         hit = {"FACTUAL": [], "INTERPRETATION": []}
-        ans = []
+        ans, ans_single = [], []
         for q in questions:
             by_gold = max(win[q.doc_id], key=lambda s: overlap(s, q.gold))
             hit[q.category].append(coverage_at_budget([by_gold], q.gold, CEILING_BUDGET, texts, offsets).hit)
             if q.answer_spans:
                 best = max(win[q.doc_id], key=lambda s: (contains_answer(s, q.answer_spans), overlap(s, q.gold)))
-                ans.append(answer_in_context([best], q.answer_spans, CEILING_BUDGET, texts, offsets))
+                ok = answer_in_context([best], q.answer_spans, CEILING_BUDGET, texts, offsets)
+                ans.append(ok)
+                if len(q.answer_spans) == 1:
+                    ans_single.append(ok)
         both = hit["FACTUAL"] + hit["INTERPRETATION"]
         ceilings[str(n)] = {
             "hit/ALL": round(100 * statistics.fmean(both), 2),
             "hit/FACTUAL": round(100 * statistics.fmean(hit["FACTUAL"]), 2),
             "hit/INTERPRETATION": round(100 * statistics.fmean(hit["INTERPRETATION"]), 2),
             "answer_in_context": round(100 * statistics.fmean(ans), 2),
+            "answer_in_context_single": round(100 * statistics.fmean(ans_single), 2),
         }
     report["single_chunk_ceiling_at_1024"] = ceilings
 
@@ -231,10 +240,13 @@ def to_markdown(r) -> str:
         lines.append(f"| random | {b} | {m['hit_mean']} | {m['per_seed']} |")
     lines += [
         "",
-        "## RQ1 second metric: answer text in context",
+        "## RQ1 primary metric: answer text in context",
         "",
-        "Eligible questions (stripped answer occurs verbatim inside the gold): "
+        "Eligible questions (answer, stripped of whitespace and trailing ./!, occurs verbatim inside the gold): "
         + ", ".join(f"{k} {v}" for k, v in r["answer_eligible"].items()),
+        "",
+        "Robustness subset, answer occurs exactly once inside the gold: "
+        + ", ".join(f"{k} {v}" for k, v in r["answer_eligible_single_occurrence"].items()),
         "",
         "Oracle (gold regions as the ranking): "
         + ", ".join(f"B={b}: {v}%" for b, v in r["answer_oracle"].items()),
@@ -243,14 +255,15 @@ def to_markdown(r) -> str:
         "",
         f"Fixed-size token windows; only the single best window is retrieved; budget {CEILING_BUDGET}.",
         "`hit` needs half of the chunk-sized gold region, so small windows cannot reach it alone;",
-        "`answer_in_context` needs only the answer text. RQ1 compares chunkings on both (design §4).",
+        "`answer_in_context` needs only the answer text; it is RQ1's primary metric (design §4).",
         "",
-        "| Window (tokens) | hit ALL | hit FACTUAL | hit INTERPRETATION | answer_in_context |",
-        "|---|---|---|---|---|",
+        "| Window (tokens) | hit ALL | hit FACTUAL | hit INTERPRETATION | answer_in_context | answer, single occurrence |",
+        "|---|---|---|---|---|---|",
     ]
     for n, m in r["single_chunk_ceiling_at_1024"].items():
         lines.append(
-            f"| {n} | {m['hit/ALL']} | {m['hit/FACTUAL']} | {m['hit/INTERPRETATION']} | {m['answer_in_context']} |"
+            f"| {n} | {m['hit/ALL']} | {m['hit/FACTUAL']} | {m['hit/INTERPRETATION']} "
+            f"| {m['answer_in_context']} | {m['answer_in_context_single']} |"
         )
     return "\n".join(lines) + "\n"
 

@@ -136,7 +136,7 @@ Yarım gün ile bir gün arası. Uzun süren tek adım indirme olabilir: 2.790 k
 
 ## Sonuç (2026-11-25)
 
-- T1–T6 plana uygun tamamlandı. 30 test geçiyor. Rapor: [results/m0_data_report.md](results/m0_data_report.md).
+- T1–T6 plana uygun tamamlandı. Testler: T6 sonunda 30, M0 kapanışında 39. Rapor: [results/m0_data_report.md](results/m0_data_report.md).
 - **Yanlış çıkan tahmin:** "Çok chunk'lı gold'lar overlap yüzünden" tahmini tutmadı. Gerçek yapı şu: her
   makalenin 1. sorusu factual ve tek chunk'lı, 2. sorusu çoğunlukla interpretation ve 2–3 **ardışık** chunk'lı.
   Bu chunk'ların arasında yalnızca whitespace ya da bölüm başlığı var.
@@ -167,3 +167,19 @@ Yarım gün ile bir gün arası. Uzun süren tek adım indirme olabilir: 2.790 k
   `(ranked, gold, budget, count_tokens)` olarak planlanmıştı, uygulamada
   `(ranked, gold, budget, texts, token_offsets, threshold)` oldu, çünkü kesme noktası için metin ve token
   offset'leri gerekiyor. Dondurma ancak Review 2 temiz geçerse kesinleşir.
+
+### Review 2 (`ren-reviewer`, 2026-11-25): APPROVE
+
+CRITICAL ya da HIGH bulgu yok. Her red/green commit çifti ayrı ayrı çalıştırılıp doğrulandı; rapor yeniden
+üretildiğinde birebir aynı çıktı.
+
+- **MEDIUM, bulgu 1, "iki metrikte de kazan" kuralı tek yönlü:** Hit küçük chunk'ları neredeyse her zaman veto
+  ediyor, bu yüzden kural "küçük chunk daha iyi" diyemezdi.
+  - **Karar (Alper, (a)):** RQ1'de ana metrik cevap-bağlamda@1024. Hit yardımcı metrik, veto hakkı yok.
+- **MEDIUM, bulgu 2, uygunluk gereğinden katı:** Sondaki `.`/`!` artık atılıyor (test-first). Uygun soru sayısı
+  1.041'den 1.607'ye çıktı (dev 201 → 332; aralarında 2 interpretation sorusu var). Sayıları kendim doğruladım.
+- **LOW, bulgu 3, tekrar eden cevaplar:** Tek geçişli alt küme rapora sağlamlık kontrolü olarak eklendi.
+- **LOW, bulgu 4, doküman:** Test sayısı düzeltildi. D2 cevap konumu şartı tasarım §3'e eklendi; M1 planı
+  bunu içerecek.
+
+**M0 kapandı. Metrik dondurma kesinleşti (tasarım §4).**
