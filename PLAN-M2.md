@@ -176,3 +176,34 @@ Reranker (M3), contextual retrieval ve late chunking (M4), D2/mevzuat (M1), test
   rastgele taban çok yüksek çıktı. Tüm dev setinde ölçüldü: soruların %49.8'inde doküman 1024 token'a tamamen
   sığıyor; rastgele taban Hit@1024 %81, B=512'de ise %53–58. Gerekçe ve şeffaflık notu tasarım §4'te. Seçim
   kuralları buna göre güncellendi; 1024 ve 2048 ikincil metrik olarak kaydediliyor.
+
+## Sonuç (dev, 2026-11-26)
+
+Raporlar: [RQ1](results/m2_rq1_dev.md), [RQ2](results/m2_rq2_dev.md), [RQ3](results/m2_rq3_dev.md). Seçimler:
+`results/m2/selection.json`. Bunlar dev'deki seçimlerdir; iddialar M5'te test setinde kurulacak.
+
+- **RQ1, chunking (ana metrik answer@512, 332 uygun soru):** Kural `struct-256`'yı seçti. Ancak fark çok küçük:
+  iki retriever ortalamasında struct-256 %91.7, RAGTurk'ün kendi chunk'ları %91.6; eşleştirilmiş testte fark
+  anlamlı değil.
+  - Büyük sabit pencereler cevap metriğinde açıkça kötü. fixed-1024'te bge-m3 ile 3 kazanç, 64 kayıp var.
+    Sebep: 512 token'lık bütçeye chunk'ın yalnızca ilk yarısı sığıyor.
+  - Hit metriği beklendiği gibi büyük chunk'lara yatkın (Review 1, bulgu 1 doğrulandı).
+  - Aynı boyutta yapıya duyarlı bölme sabit pencereden daha iyi: bge-m3 ile struct-256 %93.4, fixed-256 %86.8.
+  - Overlap sabit pencereye yardım ediyor: fixed-256 %86.8, overlap'li sürüm %90.4.
+- **RQ2, sparse (struct-256, ana metrik hit@512):**
+  - Kök bulma (%70.1) ve lemma (%70.3), ham BM25'e (%67.0) göre +3 puan; ikisi de Holm p=0.004. Kural lemma'yı
+    seçti; kök ile arasında fark yok denecek kadar az (0.3 puan).
+  - Kelime örtüşmesi tehdidi gerçek: BM25 yüksek örtüşmeli yarıda %80, düşük yarıda %54. Ama kök ve lemma iki
+    yarıda da kazandırıyor.
+- **RQ3, embedding (struct-256, ana metrik hit@512):**
+  - multilingual-e5-large %84.7 ve bge-m3 %83.6; aralarındaki fark anlamlı değil (48 kazanç, 36 kayıp).
+  - Qwen3-Embedding-0.6B %79.1.
+  - **Türkçeye özel modeller açıkça daha zayıf:** Mursit %73.4, trmteb %64.7; ikisi de bge-m3'e göre p<0.0001.
+  - Kesilen chunk yok: struct-256 chunk'ları bütün modellerin sınırına sığıyor.
+- **M2 sonu, hybrid:** BM25'i dense ile birleştirmek **yardım etmiyor**: lemma+e5 %81.8, e5 tek başına %84.7;
+  RQ2'deki bütün hybrid'ler de bge-m3'ün tek başına aldığı %83.6'nın altında kaldı. **M3 tabanı: e5 tek başına.**
+- **Süreç notları:**
+  - Ana bütçe 512'ye indi (yukarıda "Plandan sapmalar").
+  - T1–T5 review'ı (APPROVE, 4 MEDIUM) GPU koşularından önce düzeltildi; Mursit'in bağlam sınırının 8192 değil
+    2048 olduğu da bu review sayesinde yakalandı.
+  - Sonuç dosyası adlandırma hatası düzeltildi (Qwen dosyaları, sonuçlar değişmedi).
