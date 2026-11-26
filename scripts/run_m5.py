@@ -165,13 +165,163 @@ def report():
     print("\n".join(lines))
 
 
+# ---------------------------------------------------------------- Phase 2 (PLAN-M5 "Faz 2")
+
+PIPELINES = {  # name -> (chunking, pool, reranker)
+    "B0": ("fixed-512", "e5", None),
+    "P1": (S256, "e5", BGE_RR),
+    "P2": (S256, "hybrid:bm25-lemma+e5", BGE_RR),  # C0
+    "P3": (S256, "hybrid:ctx-bm25-lemma+ctx-e5", BGE_RR),  # C1, the M5 configuration
+}
+PHASE2_N = 500
+LABELS_PER_PIPELINE = 25
+
+
+def phase2_dir(split):
+    """Test artefacts are results; the dev smoke stays in the (git-ignored) cache."""
+    return OUT / "phase2" if split == "test" else m2.CACHE / "m5" / "phase2-dev"
+
+
+def phase2_prompts(split, n):
+    from collections import defaultdict
+
+    from trrag.answer import answer_prompt, context_passages, stratified_sample
+    from trrag.eval.tokens import qwen_token_offsets
+    from trrag.retrieval.rerank import make_reranker, rerank
+
+    if split == "test":
+        use_test_split()
+        m2.guard_output(phase2_dir(split) / "prompts.jsonl")  # one shot: never rebuilt
+    c = m4.load("full", 0)  # struct-256 over the whole D1 corpus, questions of the split
+    sample = stratified_sample(c["dev"], n, m2.SEED)
+    c["dev"] = sample
+    ranker = m4.Ranker(c, m4.contextual_texts(c["texts"], m4.load_contexts(c)))
+    spans_by = {S256: (c["spans"], c["texts"])}
+    f_spans = m2.chunk_corpus("fixed-512", c["docs"], defaultdict(list), c["offsets"])
+    spans_by["fixed-512"] = (f_spans, [c["doc_texts"][s.doc_id][s.start:s.end] for s in f_spans])
+    rankings = {"B0": m2.rank(E5, *spans_by["fixed-512"], sample, {})[0]}
+    pools = {p: ranker(PIPELINES[p][1])[0] for p in ("P1", "P2", "P3")}
+    m2._ENCODERS.clear()
+    scorer = make_reranker(BGE_RR, batch_size=32)
+    queries = {q.qid: q.text for q in sample}
+    top_n = m4.selection()["m4_base_params"]["top_n"]
+    for p, pool in pools.items():
+        rankings[p] = rerank(pool, queries, c["texts"], scorer, top_n)  # the reranker sees the plain chunk
+    tok = qwen_token_offsets()
+    d = phase2_dir(split)
+    d.mkdir(parents=True, exist_ok=True)
+    with (d / "prompts.jsonl").open("w", encoding="utf-8", newline="\n") as f:
+        for p in PIPELINES:
+            spans = spans_by[PIPELINES[p][0]][0]
+            for q in sample:
+                passages = context_passages([spans[i] for i in rankings[p][q.qid]], 512, c["doc_texts"], tok)
+                rid = f"{p}|{q.qid}"
+                f.write(json.dumps({"id": rid, "doc_id": rid, "prompt": answer_prompt(q.text, passages)},
+                                   ensure_ascii=False) + "\n")
+    qinfo = {q.qid: {"category": q.category, "question": q.text, "reference": q.answer,
+                     "eligible": bool(q.answer_spans)} for q in sample}
+    (d / "questions.json").write_text(json.dumps(qinfo, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"wrote {d / 'prompts.jsonl'}: {len(PIPELINES)} pipelines x {len(sample)} questions")
+
+
+def _generated(path):
+    return {r["id"]: r["context"] for r in map(json.loads, path.read_text(encoding="utf-8").splitlines())}
+
+
+def phase2_judge_prompts(split):
+    from trrag.answer import judge_prompt
+
+    d = phase2_dir(split)
+    qinfo = json.loads((d / "questions.json").read_text(encoding="utf-8"))
+    answers = _generated(d / "answers.jsonl")
+    with (d / "judge_prompts.jsonl").open("w", encoding="utf-8", newline="\n") as f:
+        for rid in sorted(answers):
+            qid = rid.split("|", 1)[1]
+            f.write(json.dumps({"id": rid, "doc_id": rid, "prompt": judge_prompt(
+                qinfo[qid]["question"], qinfo[qid]["reference"], answers[rid])}, ensure_ascii=False) + "\n")
+
+
+def phase2_report(split):
+    from trrag.answer import cohen_kappa, label_sheet, parse_judge, phase2_records, phase2_summary, read_labels
+    from trrag.m5 import family_rows
+
+    d = phase2_dir(split)
+    qinfo = json.loads((d / "questions.json").read_text(encoding="utf-8"))
+    answers, verdicts = _generated(d / "answers.jsonl"), _generated(d / "judge.jsonl")
+    per = {p: {rid.split("|", 1)[1]: a for rid, a in answers.items() if rid.startswith(p + "|")} for p in PIPELINES}
+    ver = {p: {rid.split("|", 1)[1]: v for rid, v in verdicts.items() if rid.startswith(p + "|")} for p in PIPELINES}
+    records = {("phase2", "", p): phase2_records(qinfo, per[p], ver[p]) for p in PIPELINES}
+    lines = [f"# M5 Phase 2 ({split}): answer accuracy end to end", "",
+             f"{len(qinfo)} questions (stratified by category), generator Qwen3-4B-AWQ on the budgeted 512-token "
+             "context; judge and settings in the generation meta files. Unparsable verdicts count as wrong.", "",
+             "| Pipeline | Definition | **judge** | judge FACT | judge INTERP | unparsable | contains (eligible) | token-F1 | not found |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    for p, (ch, pool, rr) in PIPELINES.items():
+        s = phase2_summary(records[("phase2", "", p)])
+        lines.append(f"| {p} | {ch} / {config_name(pool, rr)} | **{s['ALL']['judge']}** | {s['FACTUAL']['judge']} "
+                     f"| {s['INTERPRETATION']['judge']} | {s['ALL']['unparsable']} | {s['ALL']['contains']} "
+                     f"({s['ALL']['n_eligible']}) | {s['ALL']['f1']} | {s['ALL']['not_found']} |")
+    for title, fam in (("P1–P3 vs B0", [("P1", "B0"), ("P2", "B0"), ("P3", "B0")]), ("P3 vs P2", [("P3", "P2")])):
+        rows = family_rows(records, {"pairs": [(("phase2", "", a), ("phase2", "", b)) for a, b in fam]}, "judge")
+        lines += ["", f"## Paired judge accuracy, {title} (Holm within this table)", "",
+                  "| Candidate | Reference | n | wins | losses | Δ (points) | 95% CI | p | p (Holm) | Decision |",
+                  "|---|---|---|---|---|---|---|---|---|---|"]
+        for r in rows:
+            lines.append(f"| {r['candidate'][2]} | {r['reference'][2]} | {r['n']} | {r['wins']} | {r['losses']} "
+                         f"| {r['diff']:+.2f} | [{r['ci'][0]:+.2f}, {r['ci'][1]:+.2f}] | {r['p']:.4f} "
+                         f"| {r['p_holm']:.4f} | {r['label']} |")
+    sheet_path, key_path = d / "labels.csv", m2.CACHE / "m5" / f"label_key_{split}.json"
+    if not sheet_path.exists():
+        sheet, key = label_sheet(per, {q: (v["question"], v["reference"]) for q, v in qinfo.items()},
+                                 LABELS_PER_PIPELINE, m2.SEED)
+        sheet_path.write_text(sheet, encoding="utf-8-sig")  # Excel opens UTF-8 with a BOM correctly
+        key_path.parent.mkdir(parents=True, exist_ok=True)
+        key_path.write_text(json.dumps(key, indent=1) + "\n", encoding="utf-8")
+        lines += ["", f"Hand labels: fill the `etiket` column of `{sheet_path.name}` with D or Y."]
+    else:
+        key = json.loads(key_path.read_text(encoding="utf-8"))
+        try:
+            human = read_labels(sheet_path.read_text(encoding="utf-8-sig"))
+        except ValueError as e:
+            human = None
+            lines += ["", f"Hand labels incomplete: {e}"]
+        if human is not None:
+            ids = sorted(human)
+            j = [bool(parse_judge(ver[key[i][0]][key[i][1]])) for i in ids]
+            h = [human[i] for i in ids]
+            agree = 100 * sum(x == y for x, y in zip(j, h)) / len(ids)
+            reliable = agree >= 80
+            lines += ["", "## Judge vs hand labels", "",
+                      f"{len(ids)} answers: agreement {agree:.1f}%, Cohen's kappa {cohen_kappa(j, h):.3f}. "
+                      f"Pre-registered threshold 80%: **{'reliable' if reliable else 'NOT reliable'}**.", "",
+                      "| Pipeline | n | human-correct % | judge-correct % |", "|---|---|---|---|"]
+            for p in PIPELINES:
+                sel = [i for i in ids if key[i][0] == p]
+                lines.append(f"| {p} | {len(sel)} | {100 * sum(human[i] for i in sel) / len(sel):.1f} "
+                             f"| {100 * sum(bool(parse_judge(ver[p][key[i][1]])) for i in sel) / len(sel):.1f} |")
+    out = (ROOT / "results" / "m5_phase2.md") if split == "test" else d / "phase2_dev.md"
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    print("\n".join(lines))
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["rq1", "rq2", "rq3", "rq5", "rq4-ctx", "rq4-late", "rq4-pipeline", "report"])
+    ap.add_argument("cmd", choices=["rq1", "rq2", "rq3", "rq5", "rq4-ctx", "rq4-late", "rq4-pipeline", "report",
+                                    "phase2-prompts", "phase2-judge-prompts", "phase2-report"])
+    ap.add_argument("--split", choices=["dev", "test"], default="test", help="Phase 2: dev for the smoke test")
+    ap.add_argument("--n", type=int, default=PHASE2_N, help="Phase 2 questions (the plan fixes 500 on test)")
     a = ap.parse_args()
+    if a.cmd.startswith("phase2") and a.split == "test" and a.n != PHASE2_N:
+        raise SystemExit(f"the test Phase 2 uses the pre-registered {PHASE2_N} questions")
     if a.cmd == "report":
         use_test_split()  # the overlap halves read the test questions, through the guard
         report()
+    elif a.cmd == "phase2-prompts":
+        phase2_prompts(a.split, a.n)
+    elif a.cmd == "phase2-judge-prompts":
+        phase2_judge_prompts(a.split)
+    elif a.cmd == "phase2-report":
+        phase2_report(a.split)
     else:
         run(a.cmd)
 
