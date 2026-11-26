@@ -27,7 +27,7 @@ from trrag.data.corpus import load_ragturk
 from trrag.data.split import split_questions
 from trrag.eval.run import assert_dev_only, evaluate, summarize
 from trrag.eval.stats import holm
-from trrag.eval.testguard import assert_test_only, git_cmd, open_test_run
+from trrag.eval.testguard import assert_not_complete, assert_test_only, git_cmd, open_test_run
 from trrag.eval.tokens import QWEN_TOKENIZER, qwen_token_offsets
 from trrag.experiment import (
     CHUNKINGS,
@@ -67,8 +67,18 @@ MODEL_ALIASES = {"bge-m3": "BAAI/bge-m3"}
 # ---------------------------------------------------------------- data
 
 
+SPLIT = "dev"  # scripts/run_m5.py sets "test" (PLAN-M5 T2); the M2–M4 runners all load through load_dev()
+
+
 def load_dev():
-    return load_split("dev")
+    """The questions of the current SPLIT: dev, except inside the M5 test run."""
+    return load_split(SPLIT)
+
+
+def guard_output(summary_path):
+    """On the test split a finished run is never rerun or overwritten (PLAN-M5 T1)."""
+    if SPLIT == "test":
+        assert_not_complete(summary_path)
 
 
 def load_split(name):
@@ -202,6 +212,7 @@ def run_grid(rq, chunkings, retrievers, limit):
             rankings, extra = rank(retriever, spans, texts, dev, memo)
             records = evaluate(dev, spans, rankings, texts_by_doc, tok)
             jsonl_path, summary_path = result_paths(out_dir, name, retriever)
+            guard_output(summary_path)
             with jsonl_path.open("w", encoding="utf-8", newline="\n") as f:
                 for r in records:
                     f.write(json.dumps(r, ensure_ascii=False) + "\n")

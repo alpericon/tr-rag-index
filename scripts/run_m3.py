@@ -81,6 +81,7 @@ def run(configs, limit):
         records = evaluate(dev, spans, rankings, texts_by_doc, tok)
         name = config_name(pool, reranker)
         jsonl_path, summary_path = m2.result_paths(out_dir, chunking, name)
+        m2.guard_output(summary_path)
         with jsonl_path.open("w", encoding="utf-8", newline="\n") as f:
             for r in records:
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")
