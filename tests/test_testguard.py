@@ -83,3 +83,17 @@ def test_test_only_rejects_dev_questions():
     assert_test_only(["b#0", "c#1"], split)
     with pytest.raises(ValueError):
         assert_test_only(["b#0", "a#1"], split)
+
+
+def test_load_split_test_needs_the_guard(monkeypatch):
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    import run_m2
+
+    monkeypatch.delenv("TRRAG_TEST_RUN", raising=False)
+    with pytest.raises(TestGuardError, match="TRRAG_TEST_RUN"):
+        run_m2.load_split("test")
+    with pytest.raises(ValueError):
+        run_m2.load_split("train")
