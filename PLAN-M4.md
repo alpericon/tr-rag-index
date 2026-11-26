@@ -1,6 +1,6 @@
 # M4 planı: RQ4, contextual retrieval ve late chunking (D1, yalnızca dev)
 
-**Durum: ONAYLANDI 2026-11-26.** Tasarım: [docs/design.md](docs/design.md) (§2 RQ4, §4 metrikler dondurulmuş,
+**Durum: TAMAMLANDI 2026-11-26** (onay 2026-11-26; sonuç aşağıda, "Sonuç"). Tasarım: [docs/design.md](docs/design.md) (§2 RQ4, §4 metrikler dondurulmuş,
 §5 hesaplama). Önceki aşama: [PLAN-M3.md](PLAN-M3.md), seçimler `results/m2/selection.json`
 (`m4_base`, `m4_base_params`).
 
@@ -229,7 +229,9 @@ Kod bir gün; bağlam üretimi 1–4 saat (kapı belirler); diğer koşular ~1 s
 - **bge-m3 late vektörleri naive vektörlerden epey uzak** (T4 smoke: cos medyan 0.65, en düşük 0.41; e5'te 0.93
   ve 0.72). Review, gerçek XLM-R tokenizer'ı ile offset ve pooling'i doğruladı; hizalama hatası yok. Muhtemel
   sebep, 8k token bağlamın, mean pooling için eğitilmemiş bge-m3 token vektörlerine baskın gelmesi. Bu bir
-  hata sayılmadı, koşu sürdürüldü; sonuç rq4-late'te ölçülüyor.
+  hata sayılmadı, koşu sürdürüldü; sonuç rq4-late'te ölçülüyor. **Bu, T4'ün "değilse koşudan önce durulur"
+  koşuluna aykırı bir karardı.** Devam kararını Claude verdi, Alper'e sorulmadı (M4 final review M2). Gerekçe:
+  hizalama doğrulanmıştı ve uzaklığın kendisi ölçülecek sonucun parçasıydı. Ama kural "dur ve sor" diyordu.
 - **T5 review (APPROVE WITH FIXES) düzeltmeleri:** üretilen bağlamlar prompt dosyasının sha256'sına ve modele
   bağlandı, farklıysa devam etme ya da okuma reddediliyor; meta, yarıda kalıp sürdürülen koşuların toplamını
   tutuyor; `contexts.json` prompt şablonu hash'ini ve T1 `cache_key`'i kaydediyor (M1). Rapor, sonuçların tek
@@ -239,7 +241,9 @@ Kod bir gün; bağlam üretimi 1–4 saat (kapı belirler); diğer koşular ~1 s
   Sebep: 8k token'lık pencere prompt'ları kısa prompt'larla aynı vLLM çağrısına karışınca KV cache doluyor, vLLM
   istekleri sürekli preempt edip yeniden hesaplıyordu (kısa ve uzun prompt'lar ayrı ayrı 2.99 ve 0.86 chunk/s).
   Düzeltme `order_by_doc_length` oldu: belgeler en uzun prompt'larına göre sıralanıyor, her belgenin prompt'ları
-  birlikte kalıyor. Üretilen metin değişmiyor (greedy, aynı prompt'lar), yalnızca sıra değişiyor. Kapı yeniden
+  birlikte kalıyor. Prompt'lar aynı, yalnızca sıra değişti. vLLM'de greedy çıktı farklı batch bileşimlerinde bit bit aynı
+  olmayabilir; alt korpusun bütün bağlamları sıralama değişikliğinden sonra üretildiği için bu sonuçları
+  etkilemiyor. Kapı yeniden
   koşuldu: 0.97 chunk/s, tam 9.55 sa, alt 3.31 sa. Kural gereği **alt korpus** seçildi (1.000 belge, 11.567
   chunk). C0 (taban) dahil tüm koşular bu alt korpusta yeniden hesaplandı; M3 sayıları tam korpusta olduğu için
   doğrudan karşılaştırılmaz.
@@ -248,12 +252,48 @@ Kod bir gün; bağlam üretimi 1–4 saat (kapı belirler); diğer koşular ~1 s
   verildi ve değiştirilmedi.
 - **Bağlam kalitesi:** boş bağlam yok. %31'i (3.576) 128 token sınırında kesildi. 523'ü Latin dışı harf içeriyor;
   bunların bir kısmı meşru (π, ʻ, Rusça kurum adları). 459'unda CJK/Japonca/Korece harf var, genellikle tek
-  kelimelik bir kayma ("发布的"). Yalnızca 9'u ağırlıklı olarak Çince. Planda bir eşik yoktu, raporlandı;
+  kelimelik bir kayma ("发布的"). Yalnızca 9'unda karakterlerin en az %30'u CJK/kana/hangul (bizim tanımımız; review başka bir tanımla 7
+  buldu). Planda bir eşik yoktu, raporlandı;
   bağlamlar ayıklanmadı.
 - **Late chunking teşhisi (`scripts/diag_late.py`, `results/m4/late_diag.json`):** late-bge-m3'ün çöküşü (hit@512
-  42.9) bir hizalama hatası değil, vektör çökmesi. 40 dev belgesinde aynı belgenin chunk'ları arasındaki ortalama
-  kosinüs naive'de 0.76, late'te 0.96. Soru kendi belgesinde doğru chunk'ı %88.8'den %61.3'e düşerek buluyor
-  (e5: 0.80 → 0.92 kosinüs, %95.0 → %77.5). late-e5'in hit@512'yi artırıp answer@512'yi düşürmesi de bununla
-  tutarlı: doğru belgeye yaklaşıyor, belge içinde ayırt etme gücünü kaybediyor.
+  42.9) bir hizalama hatası değil. Final review hizalamayı gerçek tokenizer'larla yeniden doğruladı (23 belge,
+  1.130 span: span metni, prefix ve özel token hatası 0). Teşhis iki etki gösteriyor. (1) Belge içi çökme: 40 dev
+  belgesinde aynı belgenin chunk'ları arasındaki ortalama kosinüs naive'de 0.76, late'te 0.96. Soru kendi
+  belgesinde doğru chunk'ı %88.8'den %61.3'e düşerek buluyor (e5: 0.80 → 0.92, %95.0 → %77.5). (2) Belgeler
+  arası sıralama da bozuluyor: 40 belgenin chunk'ları arasında en iyi chunk'ın doğru belgeden gelme oranı
+  late-bge-m3'te %92.5, diğer üçünde %100. 1.000 belgelik korpusta bu etki büyük olasılıkla daha büyük; MRR'nin
+  0.91'den 0.59'a düşmesi de belge düzeyinde kayıp olduğunu gösteriyor. late-e5'te belgeler arası kayıp
+  görülmedi; hit@512'yi artırıp answer@512'yi düşürmesi belge içi ayırt etme kaybıyla tutarlı.
+- **TDD notu (final review):** T1, T2, `non_turkish`, L6 ve T8 L4 düzeltmeleri kırmızı → yeşil çiftleri.
+  `fe8f5c0` (üretim sıralaması) testi düzeltmeyle aynı commit'e koydu. T5'in M1, L1, L2, L5 düzeltmelerinin ve
+  `report()`/`run_pipeline`/`best_late`'in birim testi yok; seçim kuralı test edilmiş `pick_best`'e dayanıyor.
+- **`m5_config_params` (final review L4):** havuz tam model kimlikleriyle (`ctx:`/`late:` önekleriyle), bağlam
+  üreticisi (model, revizyon, max_new_tokens, sıcaklık, prompt şablonu hash'i) ve yalnızca late içeren seçimde
+  pencere kaydediliyor. `selected_on_corpus: sub` yalnızca bilgi: M5 bağlamları test belgeleri için aynı
+  üreticiyle yeniden üretmeli.
 - **Raporda e5 iki kez görünüyor** (CTX ve LATE koşu listelerinin ikisinde de var; ikincisi vektör cache'inden
   geliyor, 0.7 sn). Sayılar aynı, yalnızca görünüm meselesi.
+
+## Sonuç (dev gözlemi; iddialar M5'te test setinde kurulur)
+
+Ölçümler alt korpusta (1.000 belge, 11.567 chunk, 1.116 dev sorusu). Ayrıntılar `results/m4_rq4_dev.md`'de.
+
+- **Contextual retrieval, bileşen düzeyinde:** BM25-lemma'ya bağlam eklemek dev'de hit@512'yi 74.6'dan 82.0'a
+  çıkardı (107 kazanım / 25 kayıp). e5'te fark görülmedi (87.2 → 86.7, 58/64). Hibritte orta büyüklükte bir artış
+  var (84.0 → 87.0, 78/44). Bağlam, sözcük eşleşmesine dayanan sparse tarafa yarıyor gibi görünüyor.
+- **Contextual retrieval, hat düzeyinde (reranker sonrası):** C1, C0'a göre hit@512'de 90.95'e karşı 90.77
+  (5/3, p=0.73). Reranker, bileşen düzeyindeki farkı neredeyse tamamen kapatıyor. Reranker'ın bağlamlı metni
+  puanladığı varyant (+rerank-ctx) 89.87 ile gerilerde (aday değil).
+- **Late chunking:** late-e5 dev'de hit@512'yi artırdı (87.2 → 89.8, 93/64) ama answer@512'yi düşürdü
+  (94.6 → 86.7, 6/32). late-bge-m3 çöktü (hit@512 42.9; naive-mean-bge-m3 81.9). Teşhis, late vektörlerin belge
+  içinde birbirine çöktüğünü gösteriyor; bge-m3'te belgeler arası sıralama da bozuluyor. Mean pooling için
+  eğitilmemiş bu iki modelde late chunking dev'de bir kazanç vermedi. Hat düzeyinde late-e5 içeren C2 ve C3,
+  C0'dan ayırt edilemedi (90.68 ve 90.59).
+- **M5 yapılandırması (kural gereği):** `hybrid:ctx-bm25-lemma+ctx-e5+rerank:BAAI/bge-reranker-v2-m3` (C1).
+  Seçim kuralı en yüksek hit@512'yi aldı; C0 ile farkı dev'de gürültü düzeyinde. M5'te bağlamların test belgeleri
+  için aynı üreticiyle üretilmesi gerekiyor (`m5_config_params.context_generator`).
+- **Maliyet:** bağlam üretimi 1.000 belge için 69 dakika (RTX 3070 Ti Laptop, Qwen3-4B-AWQ). %31'i 128 token
+  sınırında kesildi; 459 bağlamda CJK kayması var (9'u ağırlıklı).
+- **Sınırlılıklar:** tek korpus (alt korpus) ve dev seçimi; tek üretici, tek prompt; bağlamlar ayıklanmadı;
+  late chunking yalnızca mean pooling için eğitilmemiş iki modelle denendi (jina-v3 ve Qwen3-Embedding kapsam
+  dışıydı).

@@ -2,7 +2,8 @@
 
 Usage (WSL): ~/venvs/trrag/bin/python scripts/diag_late.py  -> results/m4/late_diag.json
 For 40 dev documents (seeded) and their dev questions: mean pairwise cosine between chunks of the same document,
-and whether the question's best chunk *within its own document* overlaps its gold span, naive-mean vs late.
+and whether the question's best chunk *within its own document* overlaps its gold span, and whether its best chunk
+across the 40 documents comes from the right document (document-level ranking), naive-mean vs late.
 """
 import json
 import random
@@ -49,14 +50,16 @@ for alias, model_id in (("e5", "intfloat/multilingual-e5-large"), ("bge-m3", "BA
             if len(ks) > 1:
                 m = v[ks] @ v[ks].T
                 intra.append((m.sum() - len(ks)) / (len(ks) * (len(ks) - 1)))
-        hit = 0
+        hit = doc_hit = 0
         for q, x in zip(qs, qv, strict=True):
             ks = idx[q.doc_id]
             best = ks[int(np.argmax(v[ks] @ x))]
             hit += gold_overlap(q, spans[best])
+            doc_hit += spans[int(np.argmax(v @ x))].doc_id == q.doc_id  # across all 40 documents' chunks
         key = f"{alias}-{'late' if late else 'naive-mean'}"
         out[key] = {"intra_doc_cos_mean": round(float(np.mean(intra)), 4),
-                    "in_doc_top1_gold": round(100 * hit / len(qs), 2)}
+                    "in_doc_top1_gold": round(100 * hit / len(qs), 2),
+                    "top1_chunk_from_right_doc": round(100 * doc_hit / len(qs), 2)}
         print(key, out[key], flush=True)
         del enc
         torch.cuda.empty_cache()
