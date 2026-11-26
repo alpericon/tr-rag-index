@@ -211,8 +211,8 @@ def run_grid(rq, chunkings, retrievers, limit):
 # ---------------------------------------------------------------- reports
 
 
-def load_results(rq):
-    d = OUT / rq
+def load_results(rq, base=None):
+    d = (base or OUT) / rq
     summaries, records = {}, {}
     for p in sorted(d.glob("*.summary.json")):
         s = json.loads(p.read_text(encoding="utf-8"))

@@ -1,0 +1,147 @@
+{
+ "cross-encoder/ms-marco-MiniLM-L12-v2": {
+  "dtype": "torch.float16",
+  "max_length": 512,
+  "num_labels": 1,
+  "revision": "7b0235231ca2674cb8ca8f022859a6eba2b1c968",
+  "load_seconds": 6.6,
+  "scores": [
+   6.9141,
+   -9.0781,
+   -10.8359
+  ],
+  "relevant_ranked_first": true,
+  "load_warnings": [],
+  "newly_initialized_weights": false,
+  "turkish_tokens": [
+   "sg",
+   "##ı",
+   "##io",
+   "##cu",
+   "bas",
+   "##ken",
+   "##ti",
+   "il",
+   "##ı",
+   "##k"
+  ],
+  "peak_vram_gib": 0.07
+ },
+ "BAAI/bge-reranker-v2-m3": {
+  "dtype": "torch.float16",
+  "max_length": 512,
+  "num_labels": 1,
+  "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+  "load_seconds": 3.5,
+  "scores": [
+   0.9983,
+   0.0127,
+   0.0
+  ],
+  "relevant_ranked_first": true,
+  "load_warnings": [],
+  "newly_initialized_weights": false,
+  "turkish_tokens": [
+   "▁",
+   "ş",
+   "ğı",
+   "İ",
+   "ö",
+   "çü",
+   "▁Baş",
+   "ken",
+   "ti",
+   "▁I",
+   "lık"
+  ],
+  "peak_vram_gib": 1.07
+ },
+ "Qwen/Qwen3-Reranker-0.6B": {
+  "dtype": "torch.bfloat16",
+  "max_length": 512,
+  "num_labels": 1,
+  "revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+  "load_seconds": 2.6,
+  "scores": [
+   7.3125,
+   -3.1875,
+   -8.5
+  ],
+  "relevant_ranked_first": true,
+  "load_warnings": [],
+  "newly_initialized_weights": false,
+  "turkish_tokens": [
+   "ÅŁ",
+   "ÄŁÄ±",
+   "Ä°",
+   "Ã¶",
+   "Ã§",
+   "Ã¼",
+   "ĠBaÅŁ",
+   "k",
+   "enti",
+   "ĠIl",
+   "Ä±k"
+  ],
+  "peak_vram_gib": 2.19
+ },
+ "seroe/bge-reranker-v2-m3-turkish-triplet": {
+  "dtype": "torch.float16",
+  "max_length": 512,
+  "num_labels": 1,
+  "revision": "5dbea7efe856e2e48f1bd4b7533d3053cd58d60e",
+  "load_seconds": 4.2,
+  "scores": [
+   0.9948,
+   0.0082,
+   0.0
+  ],
+  "relevant_ranked_first": true,
+  "load_warnings": [],
+  "newly_initialized_weights": false,
+  "turkish_tokens": [
+   "▁",
+   "ş",
+   "ğı",
+   "İ",
+   "ö",
+   "çü",
+   "▁Baş",
+   "ken",
+   "ti",
+   "▁I",
+   "lık"
+  ],
+  "peak_vram_gib": 2.18
+ },
+ "seroe/Qwen3-Reranker-0.6B-turkish-triplet": {
+  "dtype": "torch.bfloat16",
+  "max_length": 512,
+  "num_labels": 1,
+  "scorer": "transformers sequence classification",
+  "revision": "af58458f3b6d3f255862326d51b0a1c0281c058a",
+  "load_seconds": 2.1,
+  "scores": [
+   1.3516,
+   -0.9062,
+   -4.4688
+  ],
+  "relevant_ranked_first": true,
+  "load_warnings": [],
+  "newly_initialized_weights": false,
+  "turkish_tokens": [
+   "ÅŁ",
+   "ÄŁÄ±",
+   "Ä°",
+   "Ã¶",
+   "Ã§",
+   "Ã¼",
+   "ĠBaÅŁ",
+   "k",
+   "enti",
+   "ĠIl",
+   "Ä±k"
+  ],
+  "peak_vram_gib": 2.19
+ }
+}
