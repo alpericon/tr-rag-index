@@ -27,6 +27,7 @@ from trrag.data.corpus import load_ragturk
 from trrag.data.split import split_questions
 from trrag.eval.run import assert_dev_only, evaluate, summarize
 from trrag.eval.stats import holm
+from trrag.eval.testguard import assert_test_only, git_cmd, open_test_run
 from trrag.eval.tokens import QWEN_TOKENIZER, qwen_token_offsets
 from trrag.experiment import (
     CHUNKINGS,
@@ -67,15 +68,26 @@ MODEL_ALIASES = {"bge-m3": "BAAI/bge-m3"}
 
 
 def load_dev():
+    return load_split("dev")
+
+
+def load_split(name):
+    """(docs, chunks by doc, questions of one split). The test split goes through the one-shot guard first
+    (PLAN-M5 T1): TRRAG_TEST_RUN=1, a clean tree, the recorded commit and an unchanged plan."""
+    if name not in ("dev", "test"):
+        raise ValueError(f"unknown split {name!r}")
+    if name == "test":
+        open_test_run(ROOT / "results" / "m5" / "TEST_RUN.json", ROOT / "PLAN-M5.md", os.environ,
+                      git=lambda *a: git_cmd("-C", str(ROOT), *a))
     docs, chunks, questions = load_ragturk()
     raw = json.loads((ROOT / "data" / "splits" / "ragturk_wiki.json").read_text(encoding="utf-8"))
     split = {"dev": raw["dev"], "test": raw["test"]}  # the file also holds seed and counts
-    dev = split_questions(questions, split)["dev"]
-    assert_dev_only([q.qid for q in dev], split)
+    qs = split_questions(questions, split)[name]
+    (assert_dev_only if name == "dev" else assert_test_only)([q.qid for q in qs], split)
     by_doc = defaultdict(list)
     for c in chunks:
         by_doc[c.doc_id].append(c)
-    return docs, by_doc, dev
+    return docs, by_doc, qs
 
 
 def doc_offsets(docs):
