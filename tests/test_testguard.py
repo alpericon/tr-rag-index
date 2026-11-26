@@ -1,0 +1,85 @@
+"""One-shot test-set guard (PLAN-M5 T1)."""
+import json
+
+import pytest
+
+from trrag.eval.testguard import TestGuardError, assert_not_complete, assert_test_only, open_test_run
+
+
+class FakeGit:
+    def __init__(self, head="abc123", dirty=()):
+        self.head, self.dirty = head, list(dirty)
+
+    def __call__(self, *args):
+        if args[:2] == ("rev-parse", "HEAD"):
+            return self.head + "\n"
+        if args[0] == "status":
+            return "".join(f" M {p}\n" for p in self.dirty)
+        raise AssertionError(args)
+
+
+@pytest.fixture
+def paths(tmp_path):
+    plan = tmp_path / "PLAN-M5.md"
+    plan.write_text("plan", encoding="utf-8")
+    return tmp_path / "results" / "m5" / "TEST_RUN.json", plan
+
+
+def test_refuses_without_the_explicit_flag(paths):
+    record, plan = paths
+    with pytest.raises(TestGuardError, match="TRRAG_TEST_RUN"):
+        open_test_run(record, plan, env={}, git=FakeGit())
+    assert not record.exists()
+
+
+def test_refuses_a_dirty_tree_but_ignores_m5_results(paths):
+    record, plan = paths
+    with pytest.raises(TestGuardError, match="uncommitted"):
+        open_test_run(record, plan, env={"TRRAG_TEST_RUN": "1"}, git=FakeGit(dirty=["src/trrag/x.py"]))
+    info = open_test_run(record, plan, env={"TRRAG_TEST_RUN": "1"},
+                         git=FakeGit(dirty=["results/m5/rq2/a.jsonl"]))
+    assert info["commit"] == "abc123"
+
+
+def test_first_open_records_commit_and_plan_hash(paths):
+    record, plan = paths
+    open_test_run(record, plan, env={"TRRAG_TEST_RUN": "1"}, git=FakeGit())
+    r = json.loads(record.read_text(encoding="utf-8"))
+    assert r["commit"] == "abc123" and len(r["plan_sha256"]) == 64 and r["opened_at"]
+
+
+def test_later_opens_must_use_the_same_commit(paths):
+    record, plan = paths
+    env = {"TRRAG_TEST_RUN": "1"}
+    open_test_run(record, plan, env=env, git=FakeGit())
+    open_test_run(record, plan, env=env, git=FakeGit())  # same commit: fine (resume)
+    with pytest.raises(TestGuardError, match="commit"):
+        open_test_run(record, plan, env=env, git=FakeGit(head="def456"))
+    r = json.loads(record.read_text(encoding="utf-8"))
+    r["approved_commits"] = [{"commit": "def456", "why": "crash fix", "approved_by": "alper"}]
+    record.write_text(json.dumps(r), encoding="utf-8")
+    assert open_test_run(record, plan, env=env, git=FakeGit(head="def456"))["commit"] == "def456"
+
+
+def test_plan_change_is_refused(paths):
+    record, plan = paths
+    env = {"TRRAG_TEST_RUN": "1"}
+    open_test_run(record, plan, env=env, git=FakeGit())
+    plan.write_text("plan, edited after seeing results", encoding="utf-8")
+    with pytest.raises(TestGuardError, match="plan"):
+        open_test_run(record, plan, env=env, git=FakeGit())
+
+
+def test_completed_output_is_never_overwritten(tmp_path):
+    summary = tmp_path / "x.summary.json"
+    assert_not_complete(summary)
+    summary.write_text("{}", encoding="utf-8")
+    with pytest.raises(TestGuardError, match="already"):
+        assert_not_complete(summary)
+
+
+def test_test_only_rejects_dev_questions():
+    split = {"dev": ["a"], "test": ["b", "c"]}
+    assert_test_only(["b#0", "c#1"], split)
+    with pytest.raises(ValueError):
+        assert_test_only(["b#0", "a#1"], split)
