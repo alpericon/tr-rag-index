@@ -14,10 +14,17 @@
   "top_n": 50,
   "pool_k": 100,
   "rrf_k": 60,
-  "corpus": "sub",
-  "late_window": {
-   "e5": 512,
-   "bge-m3": 8192
+  "pool": [
+   "ctx-bm25-lemma",
+   "ctx:intfloat/multilingual-e5-large"
+  ],
+  "selected_on_corpus": "sub",
+  "context_generator": {
+   "model": "Qwen/Qwen3-4B-AWQ",
+   "revision": "74d4bd2bd4bff9cafc9345221320bffb08b406a3",
+   "max_new_tokens": 128,
+   "temperature": 0.0,
+   "prompt_template_sha256": "36fe93edecdb4c3fd6c7e9bb9b99e5183ff7916eafcb285fa838e1e7d2214bb8"
   }
  }
 }

@@ -347,6 +347,29 @@ def load_results(rq):
     return summaries, records
 
 
+def m5_params(choice, base_params, mode, ctx_stats):
+    """What M5 needs to rebuild `choice` on the test corpus: pool parts with full model ids (ctx: / late:
+    prefixes kept), the context generator if a part is contextual, the late window if one is late
+    (M4 T8 review L4). The selection corpus is recorded as information only."""
+    pool = choice.split("+rerank")[0].removeprefix("hybrid:").split("+")
+
+    def full(name):
+        for tag in ("ctx-", "late-"):
+            if name.startswith(tag) and name[len(tag):] in ALIAS:
+                return f"{tag[:-1]}:{ALIAS[name[len(tag):]]}"
+        return ALIAS.get(name, name)
+
+    p = dict(base_params) | {"pool": [full(n) for n in pool], "selected_on_corpus": mode}
+    if any(n.startswith("ctx-") for n in pool):
+        fp = ctx_stats["generation"]["fingerprint"]
+        p["context_generator"] = {k: fp[k] for k in ("model", "revision", "max_new_tokens", "temperature")} | {
+            "prompt_template_sha256": ctx_stats["prompt_template_sha256"]}
+    late = [n for n in pool if n.startswith("late-")]
+    if late:
+        p["late_window"] = {"e5": 512, "bge-m3": 8192}[late[0].removeprefix("late-")]
+    return p
+
+
 def report():
     s_ctx, r_ctx = load_results("rq4-ctx")
     s_late, r_late = load_results("rq4-late")
@@ -400,7 +423,7 @@ def report():
         path = ROOT / "results" / "m2" / "selection.json"
         sel = json.loads(path.read_text(encoding="utf-8"))
         sel["m5_config"] = choice
-        sel["m5_config_params"] = sel["m4_base_params"] | {"corpus": mode, "late_window": {"e5": 512, "bge-m3": 8192}}
+        sel["m5_config_params"] = m5_params(choice, sel["m4_base_params"], mode, ctx_stats)
         path.write_text(json.dumps(sel, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 
