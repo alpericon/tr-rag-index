@@ -206,3 +206,21 @@ beklemede).
 ## Tahmini süre
 
 Kod bir gün; bağlam üretimi 1–4 saat (kapı belirler); diğer koşular ~1 saat; review yarım gün.
+
+## Plandan sapmalar
+
+- **Bağlam üreteci yedek modele geçti (önceden kayıtlı yedek koşul).** `Qwen3-4B-Instruct-2507-FP8` yüklendi ama
+  ağırlıklar 4.32 GiB tuttu ve KV cache'e 0.94 GiB kaldı. Bu, 8.704 token'lık tek bir isteğe bile yetmiyor.
+  Planın "KV cache'e çok az yer kalırsa" koşulu gereği `Qwen3-4B-AWQ` (`74d4bd2b`, `enable_thinking=False`)
+  kullanılıyor: 2.5 GiB ağırlık, 19.6k token KV cache.
+- **vLLM bellek oranı 0.84.** Windows ekranı 8 GiB kartın ~1.1 GiB'ını tutuyor, vLLM'in 0.9 varsayılanı sığmıyor.
+- **FlashInfer örnekleyicisi kapalı** (`VLLM_USE_FLASHINFER_SAMPLER=0`). JIT için `nvcc` istiyor, WSL'de yok.
+  Greedy üretimde vLLM'in PyTorch örnekleyicisi kullanılıyor; sonuç değişmez.
+- **Ağırlıklar Windows tarafında indirildi** (`C:\Users\alper\hf-models`, sabit revizyonlarla) ve vLLM'e yerel
+  yol olarak veriliyor. WSL içindeki `hf_xet` indirmeleri sırasında WSL sanal makinesi çöktü. Windows olay
+  günlüğünde `wslservice.exe` (WSL 2.6.1) stack overflow ile çökmüştü. Alper'in onayıyla WSL 3.0.5'e
+  güncellendi; o günden sonraki koşularda çökme olmadı.
+- **Ek kontrol: `naive-mean-e5`.** e5'in de, bge-m3 gibi, kendi span-mean kodumuzla kodlanan naive kontrolü var.
+  Böylece late-e5 ile e5 karşılaştırmasında pooling kodunun etkisi ayrılabiliyor. Ek koşu, aday değil.
+- **`non_turkish` kontrolü düzeltildi.** İlk sürüm "é", "ã" gibi Latin harflerini de yabancı sayıyordu (smoke
+  testinde 792 sahte bağlamın 14'ü). Artık yalnızca Latin olmayan alfabeler sayılıyor.

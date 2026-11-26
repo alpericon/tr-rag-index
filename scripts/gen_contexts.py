@@ -23,7 +23,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("prompts", type=Path)
     ap.add_argument("out", type=Path)
-    ap.add_argument("--model", default="Qwen/Qwen3-4B-Instruct-2507-FP8", choices=list(MODELS))
+    # AWQ is the PLAN-M4 fallback, used because the FP8 weights (4.32 GiB) left 0.94 GiB of KV cache, less than
+    # one 8704-token request (M4 T4 smoke).
+    ap.add_argument("--model", default="Qwen/Qwen3-4B-AWQ", choices=list(MODELS))
     # Weights downloaded on the Windows side (snapshot of --model at its pinned revision): the hf_xet download
     # inside WSL crashed the WSL VM twice (M4 T4 smoke), so vLLM loads from this local copy instead.
     ap.add_argument("--model-path", default=None)
@@ -32,6 +34,11 @@ def main():
     ap.add_argument("--gpu-memory-utilization", type=float, default=0.84)
     a = ap.parse_args()
 
+    import os
+
+    # FlashInfer's sampler JIT-compiles with nvcc, which the WSL env does not have (M4 T4 smoke); greedy decoding
+    # does not need it, vLLM's PyTorch sampler is used instead.
+    os.environ.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")
     import torch
     import vllm
     from vllm import LLM, SamplingParams
@@ -74,8 +81,6 @@ def main():
         "n_generated": len(todo), "load_seconds": round(load_s, 1), "seconds": round(seconds, 1),
         "generated_tokens": n_tok, "finish_length": n_len,
         "chunks_per_second": round(len(todo) / max(seconds, 1e-9), 2),
-        # vLLM's engine runs in its own process, so this is the device-wide use at the end (KV cache included)
-        "device_used_gib": round((lambda f, t: (t - f) / 2**30)(*torch.cuda.mem_get_info()), 2),
     }
     a.out.with_name(a.out.name + ".meta.json").write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(meta))
