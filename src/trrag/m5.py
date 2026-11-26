@@ -91,9 +91,9 @@ def family_rows(records: Mapping[tuple, Sequence[dict]], family: dict, metric: s
         rb = {r["qid"]: r[metric] for r in records[b]}
         both = [(r[metric], rb[r["qid"]]) for r in records[a] if r[metric] is not None and rb[r["qid"]] is not None]
         mean, lo, hi = paired_bootstrap_ci([float(u) for u, _ in both], [float(v) for _, v in both], n_boot, seed)
-        rows.append({"candidate": a, "reference": b, **x, "diff": round(100 * mean, 2),
+        rows.append({"candidate": a, "reference": b, **x, "diff": round(100 * mean, 2), "_diff": 100 * mean,
                      "ci": (round(100 * lo, 2), round(100 * hi, 2))})
     for row, p in zip(rows, holm([r["p"] for r in rows]) if rows else []):
         row["p_holm"] = p
-        row["label"] = decision_label(row["diff"], p)
+        row["label"] = decision_label(row.pop("_diff"), p)  # label on the exact value, not the shown one
     return rows
