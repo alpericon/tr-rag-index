@@ -20,6 +20,20 @@ MAX_NEW_TOKENS = 128
 MAX_MODEL_LEN = 8704  # 7680-token document window + chunk (<= 256) + instruction + chat template + output
 
 
+def order_by_doc_length(rows):
+    """Documents in ascending order of their longest prompt, each document's prompts kept together and in order.
+
+    Mixing ~8k-token window prompts with short ones in one vLLM call filled the KV cache and made the scheduler
+    preempt and recompute requests endlessly (M4 cost gate: 0.19 chunks/s, vs 2.99 and 0.86 for the short and long
+    prompts run separately). Blocks of similar length avoid that; prefix sharing within a document is kept.
+    """
+    longest, first = {}, {}
+    for k, r in enumerate(rows):
+        longest[r["doc_id"]] = max(longest.get(r["doc_id"], 0), len(r["prompt"]))
+        first.setdefault(r["doc_id"], k)
+    return sorted(rows, key=lambda r: (longest[r["doc_id"]], first[r["doc_id"]]))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("prompts", type=Path)
@@ -33,6 +47,8 @@ def main():
     ap.add_argument("--block", type=int, default=1024)
     # the Windows display keeps ~1.1 GiB of the 8 GiB card, so vLLM's 0.9 default does not fit (M4 T4 smoke)
     ap.add_argument("--gpu-memory-utilization", type=float, default=0.84)
+    ap.add_argument("--max-num-seqs", type=int, default=None, help="cap on concurrent requests (vLLM default)")
+    ap.add_argument("--log-stats", action="store_true", help="vLLM throughput / KV cache / preemption logs")
     a = ap.parse_args()
 
     import os
@@ -59,14 +75,15 @@ def main():
         raise SystemExit(f"{a.out} was generated with other prompts or another model; refusing to mix them")
     if meta is None or not done:
         meta = {"fingerprint": fingerprint, "runs": []}
-    todo = [r for r in rows if r["id"] not in done]
+    todo = order_by_doc_length([r for r in rows if r["id"] not in done])
     print(f"{len(rows):,} prompts, {len(done):,} already done, {len(todo):,} to generate", flush=True)
     meta_path.write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
 
     t_load = time.time()
     source = {"model": a.model_path} if a.model_path else {"model": a.model, "revision": MODELS[a.model]}
     llm = LLM(**source, max_model_len=MAX_MODEL_LEN, enable_prefix_caching=True,
-              gpu_memory_utilization=a.gpu_memory_utilization, seed=0)
+              gpu_memory_utilization=a.gpu_memory_utilization, seed=0, disable_log_stats=not a.log_stats,
+              **({"max_num_seqs": a.max_num_seqs} if a.max_num_seqs else {}))
     load_s = time.time() - t_load
     params = SamplingParams(temperature=0.0, max_tokens=MAX_NEW_TOKENS)
     chat_kwargs = {"enable_thinking": False}  # needed for the hybrid Qwen3-4B, a no-op for Instruct-2507
@@ -89,7 +106,7 @@ def main():
     meta["runs"].append({
         "model_path": a.model_path, "vllm": vllm.__version__, "torch": torch.__version__,
         "max_model_len": MAX_MODEL_LEN, "prefix_caching": True, "gpu_memory_utilization": a.gpu_memory_utilization,
-        "n_generated": len(todo), "load_seconds": round(load_s, 1), "seconds": round(time.time() - t0, 1),
+        "max_num_seqs": a.max_num_seqs, "n_generated": len(todo), "load_seconds": round(load_s, 1), "seconds": round(time.time() - t0, 1),
         "generated_tokens": n_tok, "finish_length": n_len,
     })
     runs = meta["runs"]  # totals over every resumed run (generation time only, model load excluded)
