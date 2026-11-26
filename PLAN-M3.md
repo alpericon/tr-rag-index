@@ -120,3 +120,27 @@ Kod yarım gün, koşular ~1 saat (indirmeler hariç), review yarım gün.
   sahte scorer gerçek sonuçlara karışamıyor, eski hybrid satırları aday sayılmıyor.
 - **Yorum notu:** seroe modelleri, model kartına göre yalnızca telekom alanında ince ayarlanmış. RQ5'teki
   "Türkçeye özel ve çok dilli" karşılaştırması bu bilgiyle okunmalı.
+
+## Sonuç (dev, 2026-11-26)
+
+Aşağıdakiler dev gözlemleridir, bulgu değil. Rapor: [results/m3_rq5_dev.md](results/m3_rq5_dev.md). Taban: e5 tek
+başına, hit@512 %84.7, answer@512 %91.9.
+
+- **Çok dilli reranker'lar e5'i açıkça iyileştiriyor.**
+  - bge-reranker-v2-m3: hit@512 %89.5 (81 kazanç, 27 kayıp, Holm p<0.0001), answer@512 %97.3 (19'a 1).
+  - Qwen3-Reranker: hit@512 %87.2 (p=0.017), answer@512 %97.9 (21'e 1).
+  - Kazancın büyük kısmı interpretation sorularında: bge-reranker ile %79.0'dan %86.0'ya çıkıyor.
+- **İngilizce MiniLM e5'i kötüleştiriyor:** hit@512 %70.1 (35 kazanç, 198 kayıp). Smoke testinde görüldüğü gibi
+  Türkçe karakterleri düşürüyor (ş→s, ğ→g, ç→c...). answer@512'de fark anlamlı değil (9'a 13).
+- **Türkçeye ince ayarlı modeller:**
+  - seroe/bge-reranker: tabanı olan bge-reranker ile pratikte aynı (%89.2 ve %89.5).
+  - seroe/Qwen3: çöküyor (%40.6, 16 kazanç, 508 kayıp). Bunun puanlayıcı hatası olmadığını kontrol ettim:
+    batch=1 ve batch=32 ile puanlar en fazla 0.16 farklı (bf16 gürültüsü), ve girişler model kartındaki
+    kullanımla aynı biçimde (düz çiftler) veriliyor. Modelin eğitim verisi soru–pasaj değil, telekom alanında
+    parafraz cümle çiftleri. Bu yüzden sonuç "bu model bu görev için uygun değil" diye okunmalı, "Türkçe
+    ince ayar zarar verir" diye değil.
+- **Hız:** MiniLM saniyede 1.226 çift, bge 205, Qwen3 52. Qwen3 bge'den 4 kat yavaş ve hit@512'de bge'den geride.
+- **M4 tabanı (önceden kayıtlı kural):** `hybrid:bm25-lemma+e5 + bge-reranker` (%89.8). e5 havuzu ile bge-reranker
+  (%89.5) arasındaki fark çok küçük. Reranker'dan sonra BM25'i eklemek artık zarar vermiyor; M2'deki hybrid
+  sorunu reranker ile ortadan kalkıyor.
+- **Kontrol:** Reranker'sız e5 satırı, M2 RQ3'teki e5 sonucuyla soru bazında birebir aynı (1.116 kaydın 0'ı farklı).
