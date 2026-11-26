@@ -70,3 +70,40 @@ def test_plain_pair_models_use_the_sequence_classification_reranker():
     assert reranker_class("seroe/Qwen3-Reranker-0.6B-turkish-triplet") is SeqClsPairReranker
     assert reranker_class("BAAI/bge-reranker-v2-m3") is CrossEncoderReranker
     assert reranker_class("Qwen/Qwen3-Reranker-0.6B") is CrossEncoderReranker
+
+
+def test_parse_config_inverts_config_name():
+    # M3 review LOW: m4_base must be reconstructable (parse_hybrid alone would treat "rerank:..." as an embedder).
+    from trrag.retrieval.rerank import config_name, parse_config
+
+    name = "hybrid:bm25-lemma+intfloat/multilingual-e5-large+rerank:BAAI/bge-reranker-v2-m3"
+    assert parse_config(name) == ("hybrid:bm25-lemma+intfloat/multilingual-e5-large", "BAAI/bge-reranker-v2-m3")
+    assert parse_config("intfloat/multilingual-e5-large") == ("intfloat/multilingual-e5-large", None)
+    for pool, rr in [("bge-m3", None), ("bm25-lemma", "Qwen/Qwen3-Reranker-0.6B")]:
+        assert parse_config(config_name(pool, rr)) == (pool, rr)
+
+
+def test_seqcls_scores_come_back_in_input_order():
+    # M3 review LOW: score() sorts pairs by length for batching; results must be unsorted correctly.
+    import torch
+
+    from trrag.retrieval.rerank import SeqClsPairReranker
+
+    class Tok:
+        def __call__(self, qs, ts, **kw):
+            class Enc(dict):
+                def to(self, device):
+                    return self
+            return Enc(lens=torch.tensor([[float(len(q) + len(t))] for q, t in zip(qs, ts)]))
+
+    class Model:
+        def __call__(self, lens):
+            class Out:
+                logits = lens * 10  # score = 10 * pair length
+            return Out()
+
+    rr = SeqClsPairReranker.__new__(SeqClsPairReranker)
+    rr.tokenizer, rr.model, rr.batch_size, rr.device = Tok(), Model(), 2, "cpu"
+    rr.cfg = {"max_tokens": 512}
+    pairs = [("q", "uzun metin burada"), ("q", "a"), ("q", "orta metin"), ("qq", "bb")]
+    assert rr.score(pairs) == [10.0 * (len(q) + len(t)) for q, t in pairs]
