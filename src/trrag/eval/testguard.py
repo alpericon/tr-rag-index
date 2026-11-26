@@ -1,7 +1,8 @@
 """One-shot test-set guard (PLAN-M5 T1, design §3: the test set is run once).
 
-Test questions are read only with TRRAG_TEST_RUN=1, from a clean tree (results/m5 aside), at the commit recorded
-on the first read (results/m5/TEST_RUN.json), with the plan file unchanged since. A later commit is accepted only
+Test questions are read only with TRRAG_TEST_RUN=1, from a clean tree (untracked files too; the m5 results aside).
+The first read must be at the frozen tag m5-prereg; its commit, the plan hash and the hashes of git-ignored inputs
+are recorded (results/m5/TEST_RUN.json) and later reads must match them. A later commit is accepted only
 when it is listed in the record's `approved_commits` (a crash fix Alper approved, with its reason). A completed
 run's output is never overwritten.
 """
@@ -12,7 +13,8 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 
-ALLOWED_DIRTY = ("results/m5/",)
+ALLOWED_DIRTY = ("results/m5/", "results/m5_test_d1.md", "results/m5_phase2.md")
+FROZEN_TAG = "m5-prereg"
 
 
 class TestGuardError(RuntimeError):
@@ -23,17 +25,36 @@ def git_cmd(*args: str) -> str:
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
 
-def open_test_run(record: Path, plan: Path, env: Mapping[str, str], git: Callable[..., str] = git_cmd) -> dict:
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def open_test_run(record: Path, plan: Path, env: Mapping[str, str], git: Callable[..., str] = git_cmd,
+                  inputs: Sequence[Path] = (), tag: str = FROZEN_TAG) -> dict:
+    """`inputs` are git-ignored files the run reads (the full-corpus contexts): hashed on the first open and
+    re-checked on every later one."""
     if env.get("TRRAG_TEST_RUN") != "1":
         raise TestGuardError("test questions are read only with TRRAG_TEST_RUN=1 (PLAN-M5 T8)")
-    dirty = [line[3:] for line in git("status", "--porcelain", "--untracked-files=no").splitlines() if line.strip()]
-    dirty = [p for p in dirty if not p.startswith(ALLOWED_DIRTY)]
+    status = git("status", "--porcelain", "--untracked-files=normal")
+    dirty = [p for p in (line[3:] for line in status.splitlines() if line.strip()) if not p.startswith(ALLOWED_DIRTY)]
     if dirty:
-        raise TestGuardError(f"uncommitted changes, the test run must come from a commit: {dirty[:5]}")
+        raise TestGuardError(f"uncommitted or untracked changes, the test run must come from a commit: {dirty[:5]}")
     commit = git("rev-parse", "HEAD").strip()
     plan_sha = hashlib.sha256(plan.read_bytes()).hexdigest()
+    input_sha = {str(p): _sha256(p) for p in inputs}
     if not record.exists():
-        info = {"commit": commit, "plan_sha256": plan_sha,
+        try:
+            frozen = git("rev-parse", f"{tag}^{{commit}}").strip()
+        except subprocess.CalledProcessError:
+            frozen = None
+        if frozen != commit:
+            raise TestGuardError(f"the first test read must be at the frozen tag {tag} (PLAN-M5 T7); "
+                                 f"HEAD is {commit[:8]}, {tag} is {frozen[:8] if frozen else 'missing'}")
+        info = {"commit": commit, "plan_sha256": plan_sha, "inputs": input_sha,
                 "opened_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "approved_commits": []}
         record.parent.mkdir(parents=True, exist_ok=True)
         record.write_text(json.dumps(info, indent=1) + "\n", encoding="utf-8")
@@ -41,6 +62,10 @@ def open_test_run(record: Path, plan: Path, env: Mapping[str, str], git: Callabl
     info = json.loads(record.read_text(encoding="utf-8"))
     if info["plan_sha256"] != plan_sha:
         raise TestGuardError("the plan file changed after the test run started")
+    recorded = info.get("inputs", {})
+    changed = [p for p, h in input_sha.items() if recorded.get(p, h) != h]
+    if changed:
+        raise TestGuardError(f"inputs changed after the test run started: {changed}")
     allowed = {info["commit"], *(a["commit"] for a in info.get("approved_commits", []))}
     if commit not in allowed:
         raise TestGuardError(f"HEAD {commit[:8]} is not the test-run commit {info['commit'][:8]} "

@@ -87,8 +87,9 @@ def load_split(name):
     if name not in ("dev", "test"):
         raise ValueError(f"unknown split {name!r}")
     if name == "test":
+        ctx = ROOT / "data" / "cache" / "m4" / "contexts_full.jsonl"  # git-ignored, so pinned by hash
         open_test_run(ROOT / "results" / "m5" / "TEST_RUN.json", ROOT / "PLAN-M5.md", os.environ,
-                      git=lambda *a: git_cmd("-C", str(ROOT), *a))
+                      git=lambda *a: git_cmd("-C", str(ROOT), *a), inputs=[ctx, ctx.with_name(ctx.name + ".meta.json")])
     docs, chunks, questions = load_ragturk()
     raw = json.loads((ROOT / "data" / "splits" / "ragturk_wiki.json").read_text(encoding="utf-8"))
     split = {"dev": raw["dev"], "test": raw["test"]}  # the file also holds seed and counts
