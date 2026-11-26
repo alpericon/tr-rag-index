@@ -61,3 +61,11 @@ def test_bootstrap_is_seeded():
     records = {("r", "c", "a"): recs([1, 0, 1, 1, 0] * 20), ("r", "c", "b"): recs([0, 0, 1, 0, 1] * 20)}
     fam = {"metrics": ["hit"], "pairs": [(("r", "c", "a"), ("r", "c", "b"))]}
     assert family_rows(records, fam, "hit", n_boot=300) == family_rows(records, fam, "hit", n_boot=300)
+
+
+def test_label_uses_the_unrounded_difference():
+    # 20 wins in 1001 questions: +1.998 points, shown as 2.0 but below the +2 threshold
+    records = {("rq2", "c", "a"): recs([1] * 20 + [0] * 981), ("rq2", "c", "ref"): recs([0] * 1001)}
+    fam = {"metrics": ["hit"], "pairs": [(("rq2", "c", "a"), ("rq2", "c", "ref"))]}
+    row = family_rows(records, fam, "hit", n_boot=100)[0]
+    assert row["diff"] == 2.0 and row["label"] == "anlamlı, eşiğin altında"
