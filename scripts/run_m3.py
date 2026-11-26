@@ -78,7 +78,9 @@ def run(configs, limit):
                 scorer = CrossEncoderReranker(reranker, batch_size=32)
                 pairs = [(queries[q], texts[i]) for q, r in rankings.items() for i in r[:TOP_N]]
                 meta |= {"model": scorer.describe(), "n_pairs": len(pairs), "n_truncated": scorer.n_truncated(pairs)}
+            t_score = time.time()
             rankings = rerank(rankings, queries, texts, scorer, TOP_N)
+            meta["score_seconds"] = round(time.time() - t_score, 1)
             del scorer
         records = evaluate(dev, spans, rankings, texts_by_doc, tok)
         name = config_name(pool, reranker)
@@ -90,8 +92,8 @@ def run(configs, limit):
         seconds = round(time.time() - t0, 1)
         summary["meta"] = {"rq": "rq5", "chunking": chunking, "retriever": name, "seconds": seconds,
                            "limit": limit, "fake_reranker": FAKE, **meta}
-        if meta.get("n_pairs"):
-            summary["meta"]["pairs_per_second"] = round(meta["n_pairs"] / max(seconds, 1e-9), 1)
+        if meta.get("n_pairs"):  # scoring only; `seconds` also includes model load and evaluation
+            summary["meta"]["pairs_per_second"] = round(meta["n_pairs"] / max(meta["score_seconds"], 1e-9), 1)
         summary_path.write_text(json.dumps(summary, indent=1), encoding="utf-8", newline="\n")
         a = summary["ALL"]
         print(f"  {name:70s} hit@512 {a['hit']:6}  answer@512 {a['answer_in_context']}  ({seconds} s)", flush=True)
@@ -105,6 +107,8 @@ def run(configs, limit):
 
 def load():
     summaries, records = m2.load_results("rq5", base=OUT) if not SMOKE else _load_smoke()
+    if not SMOKE and (FAKE or any(s["meta"].get("fake_reranker") for s in summaries.values())):
+        raise SystemExit("fake-reranker results are only allowed with TRRAG_M3_OUT (smoke tests)")
     return summaries, records
 
 
@@ -127,10 +131,13 @@ def report(base):
     summaries, records = load()
     c = m2_selection()["rq1_chunking"]
     rows = [config_name(base, None), *(config_name(base, r) for r in RERANKERS)]
-    rows += [n for (cc, n) in summaries if cc == c and n.startswith("hybrid:")]
+    hybrid_pool = HYBRID if base == E5 else f"hybrid:bm25-raw+{base}"
+    rows.append(config_name(hybrid_pool, best_reranker(summaries, c, base)))  # stale hybrid rows are ignored
     rows = [r for r in dict.fromkeys(rows) if (c, r) in summaries]
     lines = m2.header("rq5", f"rerankers on `{c}` (top-{TOP_N} of the pool reordered)", summaries,
                       "hit@512; answer@512 also reported")
+    lines[0] = lines[0].replace("# M2 RQ5", "# M3 RQ5")
+    lines = [x.replace("(PLAN-M2)", "(PLAN-M3)") for x in lines]
     lines += m2.table([(c, r) for r in rows], summaries, "Chunking")
     lines += ["", "| Config | dtype | max length | pairs | truncated | pairs/s |", "|---|---|---|---|---|---|"]
     for r in rows:
@@ -155,6 +162,8 @@ def report(base):
 
 
 def main():
+    if FAKE and not SMOKE:
+        raise SystemExit("TRRAG_FAKE_RERANKER=1 requires TRRAG_M3_OUT: fake scores must never reach results/m3")
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["rq5", "rq5-hybrid", "report-rq5"])
     ap.add_argument("--base", default=E5, help="pool retriever (default e5; bm25-lemma for CPU smoke tests)")
