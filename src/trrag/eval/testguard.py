@@ -45,7 +45,7 @@ def open_test_run(record: Path, plan: Path, env: Mapping[str, str], git: Callabl
         raise TestGuardError(f"uncommitted or untracked changes, the test run must come from a commit: {dirty[:5]}")
     commit = git("rev-parse", "HEAD").strip()
     plan_sha = hashlib.sha256(plan.read_bytes()).hexdigest()
-    input_sha = {str(p): _sha256(p) for p in inputs}
+    input_sha = {p.name: _sha256(p) for p in inputs}  # by name: the same file read from WSL or Windows
     if not record.exists():
         try:
             frozen = git("rev-parse", f"{tag}^{{commit}}").strip()
@@ -63,7 +63,7 @@ def open_test_run(record: Path, plan: Path, env: Mapping[str, str], git: Callabl
     if info["plan_sha256"] != plan_sha:
         raise TestGuardError("the plan file changed after the test run started")
     recorded = info.get("inputs", {})
-    changed = [p for p, h in input_sha.items() if recorded.get(p, h) != h]
+    changed = [p for p, h in input_sha.items() if recorded.get(p) != h]  # an unrecorded input is refused too
     if changed:
         raise TestGuardError(f"inputs changed after the test run started: {changed}")
     allowed = {info["commit"], *(a["commit"] for a in info.get("approved_commits", []))}
