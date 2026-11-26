@@ -105,3 +105,18 @@ Reranker ince ayarı, LLM tabanlı rerank (RAGTurk'te zaten var, maliyetli), 50'
 ## Tahmini süre
 
 Kod yarım gün, koşular ~1 saat (indirmeler hariç), review yarım gün.
+
+## Plandan sapmalar
+
+- **T2, Türkçe Qwen reranker'ı sentence-transformers yerine doğrudan transformers ile puanlanıyor.**
+  `seroe/Qwen3-Reranker-0.6B-turkish-triplet` modeli, eski CrossEncoder ile düz `(sorgu, metin)` çiftleri
+  üzerinde eğitilmiş bir Qwen3ForSequenceClassification. sentence-transformers 6.3 ise bu modeli chat-mesaj
+  modunda yüklüyor ve çiftleri işleyemiyor. Bu yüzden model, eğitildiği biçimde `SeqClsPairReranker` ile
+  puanlanıyor: `tokenizer(sorgu, metin)` → logit. Smoke testi temiz geçti: ilgili metin birinci, yeni başlatılmış
+  ağırlık yok.
+- **T4 review'ı (APPROVE, 1 MEDIUM):** İlk kodda bütün reranker'lar 512 token ile sınırlı değildi; şimdi
+  planlandığı gibi 512 token'la sınırlı. Kesilen çift sayısı Qwen3'ün şablonunu tahmini olarak hesaba katıyor.
+  LOW bulgular da düzeltildi: puan/çift hizası katı, çift/saniye yalnızca puanlama süresinden hesaplanıyor,
+  sahte scorer gerçek sonuçlara karışamıyor, eski hybrid satırları aday sayılmıyor.
+- **Yorum notu:** seroe modelleri, model kartına göre yalnızca telekom alanında ince ayarlanmış. RQ5'teki
+  "Türkçeye özel ve çok dilli" karşılaştırması bu bilgiyle okunmalı.
