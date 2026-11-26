@@ -15,8 +15,9 @@ from pathlib import Path
 MODELS = {  # PLAN-M4 "Yazmadan önce kontrol edilen gerçekler"
     "Qwen/Qwen3-4B-Instruct-2507-FP8": "8591804019c8b22094c3b5b4454e0edc05dffc98",
     "Qwen/Qwen3-4B-AWQ": "74d4bd2bd4bff9cafc9345221320bffb08b406a3",
+    "Qwen/Qwen3-8B-AWQ": "4da05a8edb55c6046cce958586c33b61da07bb79",  # PLAN-M5 Phase 2 judge
 }
-MAX_NEW_TOKENS = 128
+MAX_NEW_TOKENS = 128  # M4 contexts; Phase 2 answers use 256 and the judge 8 (PLAN-M5)
 MAX_MODEL_LEN = 8704  # 7680-token document window + chunk (<= 256) + instruction + chat template + output
 
 
@@ -34,7 +35,7 @@ def order_by_doc_length(rows):
     return sorted(rows, key=lambda r: (longest[r["doc_id"]], first[r["doc_id"]]))
 
 
-def main():
+def parse_args(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("prompts", type=Path)
     ap.add_argument("out", type=Path)
@@ -49,7 +50,15 @@ def main():
     ap.add_argument("--gpu-memory-utilization", type=float, default=0.84)
     ap.add_argument("--max-num-seqs", type=int, default=None, help="cap on concurrent requests (vLLM default)")
     ap.add_argument("--log-stats", action="store_true", help="vLLM throughput / KV cache / preemption logs")
-    a = ap.parse_args()
+    # Phase 2 (PLAN-M5): the same resumable, fingerprinted generation for answers and judge verdicts; the
+    # output field is still called "context" and holds the generated text.
+    ap.add_argument("--max-new-tokens", type=int, default=MAX_NEW_TOKENS)
+    ap.add_argument("--max-model-len", type=int, default=MAX_MODEL_LEN)
+    return ap.parse_args(argv)
+
+
+def main():
+    a = parse_args()
 
     import os
 
@@ -65,7 +74,7 @@ def main():
     rows = [json.loads(x) for x in a.prompts.read_text(encoding="utf-8").splitlines()]
     # Fingerprint of what produces the contexts: a resumed run must match it exactly (M4 T5 review M1).
     fingerprint = {"prompts_sha256": hashlib.sha256(a.prompts.read_bytes()).hexdigest(), "model": a.model,
-                   "revision": MODELS[a.model], "max_new_tokens": MAX_NEW_TOKENS, "temperature": 0.0}
+                   "revision": MODELS[a.model], "max_new_tokens": a.max_new_tokens, "temperature": 0.0}
     meta_path = a.out.with_name(a.out.name + ".meta.json")
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else None
     done = set()
@@ -81,11 +90,11 @@ def main():
 
     t_load = time.time()
     source = {"model": a.model_path} if a.model_path else {"model": a.model, "revision": MODELS[a.model]}
-    llm = LLM(**source, max_model_len=MAX_MODEL_LEN, enable_prefix_caching=True,
+    llm = LLM(**source, max_model_len=a.max_model_len, enable_prefix_caching=True,
               gpu_memory_utilization=a.gpu_memory_utilization, seed=0, disable_log_stats=not a.log_stats,
               **({"max_num_seqs": a.max_num_seqs} if a.max_num_seqs else {}))
     load_s = time.time() - t_load
-    params = SamplingParams(temperature=0.0, max_tokens=MAX_NEW_TOKENS)
+    params = SamplingParams(temperature=0.0, max_tokens=a.max_new_tokens)
     chat_kwargs = {"enable_thinking": False}  # needed for the hybrid Qwen3-4B, a no-op for Instruct-2507
     t0, n_tok, n_len = time.time(), 0, 0
     with a.out.open("a", encoding="utf-8", newline="\n") as f:
@@ -105,7 +114,7 @@ def main():
                   flush=True)
     meta["runs"].append({
         "model_path": a.model_path, "vllm": vllm.__version__, "torch": torch.__version__,
-        "max_model_len": MAX_MODEL_LEN, "prefix_caching": True, "gpu_memory_utilization": a.gpu_memory_utilization,
+        "max_model_len": a.max_model_len, "prefix_caching": True, "gpu_memory_utilization": a.gpu_memory_utilization,
         "max_num_seqs": a.max_num_seqs, "n_generated": len(todo), "load_seconds": round(load_s, 1), "seconds": round(time.time() - t0, 1),
         "generated_tokens": n_tok, "finish_length": n_len,
     })
