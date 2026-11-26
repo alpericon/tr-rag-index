@@ -215,3 +215,10 @@ Kod (T1, T2, T4) ~1 gün; tam korpus bağlamları ~3.3 saat; smoke ve review ~2 
 - **TDD notu:** `planned_runs` kapsama testi `run_m5.py`'den sonra yazıldı (kırmızı aşaması yok). Faz 2
   düzenleme kodu (`run_m5.py phase2-*`) birim testsiz; test edilmiş `trrag.answer` yardımcılarını çağıran
   yapıştırıcı kod, T5 dev smoke ile uçtan uca çalıştırılıyor.
+- **Judge yedeğe geçti (T5, 2026-11-26):** `Qwen3-8B-AWQ` gpu_memory_utilization 0,84 ve `max_model_len`
+  2.048 ile yüklendi ama KV cache'e yer kalmadı ("No available memory for the cache blocks"). Planda önceden
+  kayıtlı yedek `Qwen/Qwen3-4B-Instruct-2507-FP8` (`85918040`) judge oldu; `m5_phase2.sh` varsayılanı buna
+  çevrildi. Üreteçle aynı aile olduğu için kayırma riski raporda yazılacak; elle etiket uyumu (%80 eşiği) bu
+  riski ölçüyor. Dev smoke: 80 kararın 80'i ayrıştırıldı (40 DOĞRU, 40 YANLIŞ).
+- **Etiket örneklemi düzeltmesi (T5):** `label_sheet`, hat başına 25'ten az cevap varsa (20 soruluk dev smoke)
+  hata veriyordu; artık mevcut cevap sayısıyla sınırlanıyor. Test koşusunda (500 soru) etkisi yok.

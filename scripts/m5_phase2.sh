@@ -3,14 +3,14 @@
 # Usage (WSL, repo root): bash scripts/m5_phase2.sh dev 20      # smoke on dev questions (T5)
 #                         TRRAG_TEST_RUN=1 bash scripts/m5_phase2.sh test 500   # T8, from the frozen commit
 # Resumable: the generation steps skip ids already written (same prompts and model, else they refuse).
-# JUDGE / JUDGE_PATH override the judge (fallback: Qwen/Qwen3-4B-Instruct-2507-FP8, PLAN-M5).
+# JUDGE / JUDGE_PATH override the judge. Default is the PLAN-M5 fallback: Qwen3-8B-AWQ had no KV cache room in T5.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SPLIT=${1:?dev or test}; N=${2:?number of questions}
 P=~/venvs/trrag/bin/python
 V=~/venvs/trrag-vllm/bin/python
-JUDGE=${JUDGE:-Qwen/Qwen3-8B-AWQ}
-JUDGE_PATH=${JUDGE_PATH:-/mnt/c/Users/alper/hf-models/Qwen3-8B-AWQ}
+JUDGE=${JUDGE:-Qwen/Qwen3-4B-Instruct-2507-FP8}
+JUDGE_PATH=${JUDGE_PATH:-/mnt/c/Users/alper/hf-models/Qwen3-4B-Instruct-2507-FP8}
 if [ "$SPLIT" = test ]; then D=results/m5/phase2; else D=data/cache/m5/phase2-dev; fi
 [ -f "$D/prompts.jsonl" ] || $P scripts/run_m5.py phase2-prompts --split "$SPLIT" --n "$N"
 $V scripts/gen_contexts.py "$D/prompts.jsonl" "$D/answers.jsonl" --model-path /mnt/c/Users/alper/hf-models/Qwen3-4B-AWQ \
