@@ -316,7 +316,8 @@ def late_choice(chunking=None):
     return best_late(summaries, chunking)
 
 
-def run_pipeline(limit):
+def run_pipeline(limit, skip=None):
+    """C0–C3 and the +rerank-ctx variant; `skip(name)` drops runs already finished (M5 resume)."""
     c = load(corpus_mode(), limit)
     late = late_choice(c["chunking"])
     names, reranker = pipeline_configs(late)
@@ -333,6 +334,7 @@ def run_pipeline(limit):
     ctx_pool = "hybrid:ctx-bm25-lemma+ctx-e5"
     jobs = [(n, parse_config(n)[0], c["texts"]) for n in names]
     jobs.append((f"{ctx_pool}+rerank-ctx:{reranker}", ctx_pool, ctx_texts))  # reported, not a candidate
+    jobs = [j for j in jobs if not (skip and skip(j[0]))]
     for name, pool, texts in jobs:
         t0 = time.time()
         rankings = rerank(pools[pool], queries, texts, scorer, top_n)
