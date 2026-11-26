@@ -85,7 +85,8 @@ def label_sheet(answers: Mapping[str, Mapping[str, str]], questions: Mapping[str
     """A CSV for hand labelling, blind to pipeline and judge (rows shuffled, opaque ids), and the key
     {id: (pipeline, qid)} kept apart from it."""
     rng = random.Random(f"{seed}:labels")
-    items = [(p, qid) for p in sorted(answers) for qid in rng.sample(sorted(answers[p]), per_pipeline)]
+    items = [(p, qid) for p in sorted(answers)
+             for qid in rng.sample(sorted(answers[p]), min(per_pipeline, len(answers[p])))]
     rng.shuffle(items)
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
