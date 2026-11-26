@@ -235,3 +235,25 @@ Kod bir gün; bağlam üretimi 1–4 saat (kapı belirler); diğer koşular ~1 s
   tutuyor; `contexts.json` prompt şablonu hash'ini ve T1 `cache_key`'i kaydediyor (M1). Rapor, sonuçların tek
   bir korpustan geldiğini kontrol ediyor (L1). Late imzasına kod sürümü eklendi (L2). Smoke çıktısı
   `results/m4`'e yönlendirilemiyor (L5). Maliyet kapısı kuralı `decide_corpus` olarak test edildi (L6).
+- **Maliyet kapısı ilk denemede "dur" dedi (0.19 chunk/s; tam 48.9 sa, alt 16.9 sa).** Alper teşhis istedi.
+  Sebep: 8k token'lık pencere prompt'ları kısa prompt'larla aynı vLLM çağrısına karışınca KV cache doluyor, vLLM
+  istekleri sürekli preempt edip yeniden hesaplıyordu (kısa ve uzun prompt'lar ayrı ayrı 2.99 ve 0.86 chunk/s).
+  Düzeltme `order_by_doc_length` oldu: belgeler en uzun prompt'larına göre sıralanıyor, her belgenin prompt'ları
+  birlikte kalıyor. Üretilen metin değişmiyor (greedy, aynı prompt'lar), yalnızca sıra değişiyor. Kapı yeniden
+  koşuldu: 0.97 chunk/s, tam 9.55 sa, alt 3.31 sa. Kural gereği **alt korpus** seçildi (1.000 belge, 11.567
+  chunk). C0 (taban) dahil tüm koşular bu alt korpusta yeniden hesaplandı; M3 sayıları tam korpusta olduğu için
+  doğrudan karşılaştırılmaz.
+- **Gerçek üretim tahminden hızlı:** 11.567 chunk 69 dakikada (2.78 chunk/s). Kapı örneklemi uzun belgeye
+  ağırlıklıydı. Tam korpus da büyük olasılıkla 4 saatin altında kalırdı, ama karar kurala göre kapı ölçümüyle
+  verildi ve değiştirilmedi.
+- **Bağlam kalitesi:** boş bağlam yok. %31'i (3.576) 128 token sınırında kesildi. 523'ü Latin dışı harf içeriyor;
+  bunların bir kısmı meşru (π, ʻ, Rusça kurum adları). 459'unda CJK/Japonca/Korece harf var, genellikle tek
+  kelimelik bir kayma ("发布的"). Yalnızca 9'u ağırlıklı olarak Çince. Planda bir eşik yoktu, raporlandı;
+  bağlamlar ayıklanmadı.
+- **Late chunking teşhisi (`scripts/diag_late.py`, `results/m4/late_diag.json`):** late-bge-m3'ün çöküşü (hit@512
+  42.9) bir hizalama hatası değil, vektör çökmesi. 40 dev belgesinde aynı belgenin chunk'ları arasındaki ortalama
+  kosinüs naive'de 0.76, late'te 0.96. Soru kendi belgesinde doğru chunk'ı %88.8'den %61.3'e düşerek buluyor
+  (e5: 0.80 → 0.92 kosinüs, %95.0 → %77.5). late-e5'in hit@512'yi artırıp answer@512'yi düşürmesi de bununla
+  tutarlı: doğru belgeye yaklaşıyor, belge içinde ayırt etme gücünü kaybediyor.
+- **Raporda e5 iki kez görünüyor** (CTX ve LATE koşu listelerinin ikisinde de var; ikincisi vektör cache'inden
+  geliyor, 0.7 sn). Sayılar aynı, yalnızca görünüm meselesi.

@@ -8,5 +8,16 @@
   "top_n": 50,
   "pool_k": 100,
   "rrf_k": 60
+ },
+ "m5_config": "hybrid:ctx-bm25-lemma+ctx-e5+rerank:BAAI/bge-reranker-v2-m3",
+ "m5_config_params": {
+  "top_n": 50,
+  "pool_k": 100,
+  "rrf_k": 60,
+  "corpus": "sub",
+  "late_window": {
+   "e5": 512,
+   "bge-m3": 8192
+  }
  }
 }

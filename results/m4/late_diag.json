@@ -1,0 +1,21 @@
+{
+ "docs": 40,
+ "chunks": 479,
+ "questions": 80,
+ "e5-naive-mean": {
+  "intra_doc_cos_mean": 0.8026,
+  "in_doc_top1_gold": 95.0
+ },
+ "e5-late": {
+  "intra_doc_cos_mean": 0.9217,
+  "in_doc_top1_gold": 77.5
+ },
+ "bge-m3-naive-mean": {
+  "intra_doc_cos_mean": 0.7599,
+  "in_doc_top1_gold": 88.75
+ },
+ "bge-m3-late": {
+  "intra_doc_cos_mean": 0.9595,
+  "in_doc_top1_gold": 61.25
+ }
+}
