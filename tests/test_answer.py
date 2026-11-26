@@ -98,3 +98,20 @@ def test_read_labels_rejects_unknown_labels():
 def test_cohen_kappa():
     assert cohen_kappa([True, False, True, False], [True, False, True, False]) == 1.0
     assert cohen_kappa([True, True, False, False], [True, False, True, False]) == 0.0
+
+
+def test_phase2_records_and_summary():
+    from trrag.answer import phase2_records, phase2_summary
+
+    qinfo = {"d1#0": {"category": "FACTUAL", "reference": "Ankara", "eligible": True},
+             "d2#0": {"category": "INTERPRETATION", "reference": "Uzun bir açıklama", "eligible": False}}
+    answers = {"d1#0": "Ankara'dır.", "d2#0": NOT_FOUND}
+    verdicts = {"d1#0": "DOĞRU", "d2#0": "belki"}
+    recs = phase2_records(qinfo, answers, verdicts)
+    by = {r["qid"]: r for r in recs}
+    assert by["d1#0"]["judge"] == 1 and by["d1#0"]["contains"] == 1
+    assert by["d2#0"]["judge"] == 0 and by["d2#0"]["unparsable"] is True  # pre-registered: unparsable = wrong
+    assert by["d2#0"]["contains"] is None and by["d2#0"]["not_found"] is True
+    s = phase2_summary(recs)
+    assert s["ALL"]["judge"] == 50.0 and s["ALL"]["unparsable"] == 1 and s["ALL"]["not_found"] == 50.0
+    assert s["FACTUAL"]["contains"] == 100.0 and s["INTERPRETATION"]["n"] == 1
