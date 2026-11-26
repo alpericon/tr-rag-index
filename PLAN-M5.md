@@ -1,0 +1,204 @@
+# M5 planı: D1 test koşusu (tek seferlik) ve Faz 2 uçtan uca
+
+**Durum: ONAYLANDI 2026-11-26.** Tasarım: [docs/design.md](docs/design.md) (§2 Faz 2, §3 ayırım,
+§4 metrikler ve karar kuralı dondurulmuş, §7 M5). Önceki aşamalar: [PLAN-M2.md](PLAN-M2.md),
+[PLAN-M3.md](PLAN-M3.md), [PLAN-M4.md](PLAN-M4.md); seçimler `results/m2/selection.json`.
+
+## Neden
+
+M2–M4 yalnızca dev'de çalıştı ve her aşama bir **seçim** yaptı, bir **iddia** değil. Tasarımın karar kuralı
+iddiaları test setine bağlıyor: bir teknik ancak test setinde Hit@512'yi en az 2 puan artırıyor ve Holm
+düzeltmeli p<0.05 ise önerilir. M5 bu testi **bir kez** koşar. Ardından Faz 2 şu soruyu sorar: retrieval'daki
+bu farklar, bir LLM'in ürettiği cevabın doğruluğuna yansıyor mu, yoksa basit bir taban yeterli mi?
+
+Bu plandaki her karşılaştırma, kural ve eşik **test sonuçları görülmeden** yazılıyor ve plan onaylanıp kod
+dondurulduktan sonra değiştirilmiyor. Test koşusundan sonra yapılan her ek analiz "keşif amaçlı" diye ayrıca
+etiketlenir.
+
+## Alper'in kararları (2026-11-26)
+
+1. **Şimdi D1, D2 sonra.** D2 (mevzuat) seti henüz yok (M1 API kararını bekliyor). M5 yalnızca D1 testini
+   koşar; sonuçlar "yalnızca D1" diye etiketlenir. D2 testi M1'den sonra, bu plandaki aynı kurallarla ayrı bir
+   adımda (M5b) koşulur. Tasarımdaki "genel" ve "alana özgü" ayrımı D2 gelince yapılır; o zamana kadar her öneri
+   "D1'de" diye sınırlanır.
+2. **RQ4 testte tam korpusta.** Dev'de maliyet yüzünden 1.000 belgelik alt korpus kullanıldı. Gerçek üretim
+   hızıyla (2.78 chunk/s) tam korpusun bağlamları ~3.3 saat sürüyor; bu, M4'ün kendi kapısındaki "≤4 saat ise
+   tam korpus" sınırının içinde. Böylece bütün RQ'lar ve Faz 2 aynı tam korpusta ve 4.463 test sorusunun
+   hepsiyle ölçülür. Tasarım §5'ten sapma olarak kaydedilir.
+3. **Faz 2 judge'ı yerel bir model, elle kontrollü.** Claude API beklemede. Judge, üreteçten farklı bir yerel
+   model olacak; Alper 100 cevabı elle etiketleyecek ve judge'ın insanla uyumu raporlanacak.
+
+## Yazmadan önce kontrol edilen gerçekler (2026-11-26)
+
+- **Test seti:** 2.232 belge, 4.463 soru (dev 558 belge, 1.116 soru; ayırım `data/splits/ragturk_wiki.json`,
+  seed 20261125). answer@512'ye uygun test soruları 1.275 (1.273 factual, 2 interpretation); cevabı gold'da
+  tek kez geçen alt küme 1.173 (M0 raporu).
+- **Korpus:** Arama M2'den beri tüm D1 korpusunda (2.790 belge) yapılıyor; ayırım yalnızca hangi soruların
+  sorulacağını seçiyor. Bu yüzden M2/M3'ün embedding cache'leri (`data/cache/emb`, 5 model) testte de geçerli;
+  RQ1–RQ3 ve RQ5 için yeni olan yalnızca test sorularının kodlanması ve puanlanması.
+- **Bağlamlar:** M4'te yalnızca alt korpusun 11.567 chunk'ı için üretildi. Tam korpus 33.341 chunk.
+- **Test koruması:** Bugün her script `load_dev` → `assert_dev_only` ile yalnızca dev sorularını okuyor. Test
+  sorularını okuyan bir yol henüz yok; M5 bunu bilinçli olarak ekliyor (T1).
+- **Faz 2 modelleri (HF, Apache-2.0, gated değil):**
+
+  | Rol | Model | Revizyon | Not |
+  |---|---|---|---|
+  | Cevap üreteci | `Qwen/Qwen3-4B-AWQ` | `74d4bd2b` | M4'teki bağlam üreteciyle aynı ağırlıklar, zaten yerelde; `enable_thinking=False` |
+  | Judge (birincil) | `Qwen/Qwen3-8B-AWQ` | `4da05a8e` | Ağırlıklar 5.68 GiB; vLLM bütçesi 0.84 × 8 GiB ≈ 6.7 GiB. Sığması sıkışık, T5'te ölçülür |
+  | Judge (yedek) | `Qwen/Qwen3-4B-Instruct-2507-FP8` | `85918040` | 8B sığmazsa. Üreteçle aynı aile ama farklı ağırlıklar; bu kayırma riski raporda yazılır |
+
+  Tasarımda "Qwen3-4B (veya sığarsa 8B Q4)" üreteç için yazıyor. 8B'yi üreteç yerine judge olarak kullanmak,
+  üreteç ile judge'ın aynı model olmasını önlüyor. Bu bir sapma, raporda belirtilir.
+
+## Sabit kararlar (önceden kayıtlı)
+
+### Ortak
+- **Korpus:** D1 tam korpus, `struct-256` (RQ1 hariç; RQ1 kendi chunking'lerini karşılaştırır). Sorular: test
+  setinin tamamı, 4.463 soru (answer@512 için 1.275).
+- **Metrikler:** dondurulmuş tanımlar (tasarım §4). Ana metrik hit@512, RQ1'de answer@512. Yardımcılar:
+  answer@512, answer (tek geçiş), nDCG@10, MRR, @1024, kategoriye göre, düşük ve yüksek kelime örtüşmesi
+  yarıları. Doküman içi rastgele taban her tabloda.
+- **İstatistik:** Exact McNemar; Holm düzeltmesi her tablonun kendi ailesi içinde (aşağıda). Ayrıca hit@512
+  farkları için eşleştirilmiş bootstrap %95 güven aralığı (10.000 örnek, seed sabit).
+- **Karar kuralı (tasarım §4):** "önerilir" ⇔ test setinde fark ≥ +2 puan **ve** Holm p<0.05. Fark ≥2 ama p
+  büyükse "anlamlı değil"; p<0.05 ama fark <2 ise "anlamlı ama kural eşiğinin altında"; zarar veriyorsa
+  (≤ −2 ve p<0.05) "zarar veriyor". Bütün sonuçlar "D1'de" diye sınırlanır.
+
+### Retrieval karşılaştırmaları (dev tablolarının aynısı; aile = tablo)
+
+| RQ | Metrik | Aday → referans | Aile |
+|---|---|---|---|
+| RQ1 | answer@512 | Her chunking (fixed-128/256/512/1024, fixed-256-o64, struct-256, struct-512) → `ragturk` | bm25-raw ile 7 çift; bge-m3 ile 7 çift (iki ayrı aile) |
+| RQ2 | hit@512 | bm25-stem, bm25-lemma, hybrid:{raw,stem,lemma}+bge-m3 → bm25-raw | 5 çift |
+| RQ3 | hit@512 | e5, Qwen3-Emb-0.6B, Mursit, trmteb → bge-m3 | 4 çift |
+| RQ3 ek | hit@512, answer@512 | hybrid:bm25-lemma+e5 → e5 | 1 çift |
+| RQ5 | hit@512, answer@512 | e5 + {MiniLM, bge-reranker, Qwen3-Reranker, seroe-bge, seroe-Qwen3} ve hybrid+bge-reranker → e5 | 6 çift |
+| RQ4 bileşen | hit@512, answer@512 | ctx-bm25-lemma → bm25-lemma; ctx-e5 → e5; ctx-hybrid → hybrid; late-e5 → e5; late-e5 → naive-mean-e5; late-bge-m3 → naive-mean-bge-m3; late-bge-m3 → bge-m3; naive-mean-bge-m3 → bge-m3 | M4 raporundaki gibi 8 çift |
+| RQ4 hat | hit@512, answer@512 | C1, C2, C3 ve +rerank-ctx → C0 | 4 çift |
+
+- RQ4 hat tanımları M4'tekiyle aynı: C0 = `m4_base`; C1 = `hybrid:ctx-bm25-lemma+ctx-e5` + bge-reranker
+  (M5 yapılandırması); C2 = `hybrid:bm25-lemma+late-e5` + bge-reranker; C3 = `hybrid:ctx-bm25-lemma+late-e5` +
+  bge-reranker. Hepsi `top_n 50, pool_k 100, rrf_k 60`.
+- Dev'deki "en iyi late dense" seçimi (late-e5) testte yeniden seçilmez; dev seçimi kullanılır.
+- **Ana iddialar** (raporun başında): RQ1 struct-256 → ragturk (iki retriever), RQ2 bm25-lemma → bm25-raw,
+  RQ3 e5 → bge-m3, RQ5 e5+bge-reranker → e5, RQ4 C1 → C0 ve ctx-bm25-lemma → bm25-lemma. Bunlar dev seçimlerinin
+  test karşılığı. Tablodaki diğer çiftler aynı kuralla raporlanır ama raporda "ikincil" diye ayrılır.
+
+### Faz 2: uçtan uca cevap doğruluğu
+- **Sorular:** 500 test sorusu, seed sabit, kategoriye göre tabakalı (250 factual, 250 interpretation).
+- **Hatlar:**
+
+  | Ad | Hat | Neden |
+  |---|---|---|
+  | B0 (taban) | `fixed-512` + e5, reranker yok | Tasarımdaki "basit taban": sabit chunk, tek embedder. Embedder seçilenle aynı tutulur, böylece fark yalnızca indeksleme kararlarından gelir |
+  | P1 | `struct-256` + e5 + bge-reranker | En basit güçlü hat (M3) |
+  | P2 | C0, `m4_base` | Bağlamsız en iyi hat |
+  | P3 | C1, M5 yapılandırması | Bağlamlı en iyi hat |
+
+- **Üretim:** Her soru için retrieval'ın bütçeli 512 token'lık bağlamı (metriğin gördüğü metnin aynısı, sıra
+  korunur) üretece verilir. Türkçe prompt: "Yalnızca bağlamı kullanarak cevapla; bağlamda yoksa
+  'Bağlamda bulunamadı' yaz." Greedy, en fazla 256 yeni token, `enable_thinking=False`.
+- **Judge:** Soru, referans cevap ve model cevabını görür; "DOĞRU" ya da "YANLIŞ" der (kısmen doğru = YANLIŞ;
+  referansla çelişmeyen ve sorunun istediğini veren cevap = DOĞRU). Hat adını görmez. Greedy.
+- **Elle kontrol:** Alper, dört hattın cevaplarından seed'li rastgele 100 tanesini (her hattan 25) hat adını
+  ve judge kararını görmeden etiketler. Judge ile insan arasındaki uyum (yüzde ve Cohen's kappa) raporlanır.
+  **Eşik:** uyum <%80 ise judge sonuçları "güvenilmez" diye işaretlenir ve Faz 2 yorumu otomatik metriklere
+  ve elle etiketlenen alt kümeye dayanır.
+- **Otomatik metrikler:** cevap metnini içeriyor mu (uygun sorular; tasarım §4'teki normalizasyonla) ve
+  token-F1 (referans cevaba karşı). "Bağlamda bulunamadı" oranı ayrıca.
+- **Faz 2 karar kuralı:** Ana metrik judge doğruluğu. P1–P3 → B0 (3 çift, Holm); P3 → P2 (1 çift, ayrı aile:
+  bağlam uçtan uca bir şey katıyor mu). Aynı ≥2 puan ve Holm p<0.05 eşiği. Kategoriye göre de raporlanır.
+
+## Görevler
+
+Her kod görevi test önce (kırmızı → yeşil commit'ler). GPU işleri WSL'de, Terminal panelinde.
+
+### T1: Test yükleyicisi ve tek sefer koruması (`src/trrag/eval/run.py`, `scripts/run_m2.py`)
+- `load_split(name)`: `dev` için bugünkü `assert_dev_only`; `test` için `assert_test_run(...)`.
+- Test koruması:
+  - Test sorularını yalnızca `TRRAG_TEST_RUN=1` ortam değişkeni ve temiz bir çalışma ağacı (git'te
+    commit'lenmemiş değişiklik yok) ile okur.
+  - İlk test okumasında `results/m5/TEST_RUN.json`'a commit hash'i, zaman ve plan dosyasının sha256'sı yazılır.
+  - Sonraki okumalar aynı commit'te olmalı. Kod değiştiyse reddeder; bu, test sonuçlarından sonra kodu
+    "düzeltip" yeniden koşmayı engeller.
+  - Tamamlanmış bir koşunun sonuç dosyası varsa üzerine yazmaz. Yarıda kalan koşu, aynı commit'te sürdürülebilir.
+- Testler: koruma ortam değişkeni olmadan ve kirli ağaçta reddediyor; commit değişince reddediyor; tamamlanmış
+  çıktıyı ezmiyor; dev yolu değişmedi.
+
+### T2: Retrieval test koşusu (`scripts/run_m5.py`)
+- M2/M3/M4 koşu fonksiyonları bir `split` parametresi alacak şekilde genişletilir; dev davranışı birebir aynı
+  kalır (dev'de bir koşunun yeniden üretimi, mevcut sonuç dosyasıyla soru bazında aynı çıkmalı).
+- Komutlar: `rq1`, `rq2`, `rq3`, `rq5`, `rq4-ctx`, `rq4-late`, `rq4-pipeline`, `report`. Çıktı
+  `results/m5/<rq>/`, rapor `results/m5_test_d1.md`.
+- Rapor: yukarıdaki tablolar, karar kuralının her çift için sonucu, bootstrap aralıkları, ana iddialar önde.
+- Testler: karar kuralı etiketleri (sınır değerleri dahil), bootstrap aralığının seed ile sabitliği,
+  rapor tablosunun çift listesi önceden kayıtlı listeyle aynı.
+
+### T3: Tam korpus bağlamları
+- `run_m4.py export-prompts --corpus full` ve `gen_contexts.py` (M4'teki aynı model, ayarlar ve şablon).
+  ~3.3 saat. Bu adım soru okumaz, yalnızca belgeleri okur; test korumasından önce koşulabilir.
+- Alt korpusun mevcut bağlamları yeniden kullanılmaz: tek bir dosya, tek bir parmak izi.
+- `contexts.json` istatistikleri (kesilen, boş, Latin dışı, CJK) M4'tekiyle aynı biçimde.
+
+### T4: Faz 2 modülü (`src/trrag/answer.py`, `scripts/gen_answers.py`, `scripts/judge_answers.py`)
+- `answer.py` (CPU, test edilebilir): bütçeli bağlamı metinlere çevirme, üreteç ve judge prompt'ları, judge
+  çıktısını ayrıştırma (DOĞRU/YANLIŞ dışı çıktı = ayrıştırılamadı, ayrıca sayılır), içerme ve token-F1,
+  tabakalı örneklem, elle etiketleme dosyasının (hat adı ve judge kararı gizli) üretimi ve okunması, kappa.
+- `gen_answers.py` ve `judge_answers.py`: vLLM venv'inde, `gen_contexts.py` gibi devam edebilir ve parmak
+  izli.
+- Testler: bağlam metni metriğin span'leriyle aynı; judge ayrıştırma; F1 ve içerme; örneklemin tabakaları ve
+  seed sabitliği; etiketleme dosyasında hat adı yok.
+
+### T5: Smoke testi (yalnızca dev soruları)
+- Faz 2 hattı 20 dev sorusunda uçtan uca: üretim, judge, metrikler.
+- Judge sığma ölçümü: Qwen3-8B-AWQ'nun yüklenmesi, KV cache ve 20 judge çağrısı. KV cache tek bir judge
+  isteğine (~1.500 token) yetmiyorsa yedek judge'a geçilir ve sapma kaydedilir.
+- Judge'ın 20 dev cevabındaki kararları Alper'e örnek olarak gösterilir.
+- Retrieval tarafı: test yolunu dev bölümüyle çağırarak `run_m5.py`'nin bir dev koşusunu M2/M3 sonuçlarıyla
+  karşılaştırma (soru bazında aynı olmalı).
+
+### T6: Görev review'ı
+- T1–T5 için `ren-reviewer`, test koşusundan **önce**. MEDIUM ve üstü bulgular koşudan önce düzeltilir. Özellikle:
+  test sızıntısı, tek sefer korumasının atlatılabilirliği, dev ile test yollarının aynı kodu kullanması.
+
+### T7: Dondurma
+- Plan ve kod commit'lenir, `m5-prereg` etiketi atılır. Bu commit'ten sonra test sonuçlarını etkileyecek kod
+  değişikliği yapılmaz. Hata çıkarsa (çökme gibi) düzeltme ayrı bir commit'tir, sapmalara yazılır ve koruma
+  yeni commit'i ancak Alper'in onayıyla kabul eder (`TEST_RUN.json`'a gerekçeli ek kayıt).
+
+### T8: Test koşuları (WSL, Terminal panelinde)
+- Retrieval: RQ1, RQ2, RQ3, RQ5, RQ4 (tahmini 4–6 saat; çoğu reranker süresi). Ardından Faz 2 üretimi
+  (500 × 4 = 2.000 cevap) ve judge (2.000 karar), tahmini 30–60 dakika.
+
+### T9: Elle etiketleme (Alper)
+- 100 cevaplık dosya (`results/m5/phase2_labels.md` ya da CSV), tahmini ~1 saat. Ardından uyum hesabı ve
+  Faz 2 raporu.
+
+### T10: Rapor, review ve kapanış
+- `results/m5_test_d1.md` (retrieval) ve `results/m5_phase2.md` (uçtan uca).
+- Tüm M5 için `ren-reviewer`. Sonuç bölümü karar kuralı diliyle yazılır, sapmalar kaydedilir. Ardından merge
+  için Alper'e sorulur.
+
+## Kurallar
+
+- Test setine yalnızca T8'de ve yalnızca dondurulmuş commit'ten dokunulur. Smoke ve geliştirme yalnızca dev ile.
+- Test sonuçları görüldükten sonra bu plandaki çift listesi, metrik, eşik ya da Faz 2 hatları değiştirilmez.
+  Ek analizler "keşif amaçlı" diye ayrı başlık altında.
+- Bir commit yalnızca pytest'in çıkış kodu 0 ise atılır. GPU işleri Terminal panelinde koşulur.
+- Claude API kullanılmaz.
+
+## Kapsam dışı
+
+- D2 testi (M5b, M1'den sonra).
+- Dev'de seçilmeyen yeni yapılandırmalar, yeni modeller, yeni prompt'lar.
+- Faz 2'de RQ'ların tek tek uçtan uca karşılaştırması (yalnızca dört hat).
+- Faz 2'nin 500'den fazla soruya genişletilmesi.
+
+## Tahmini süre
+
+Kod (T1, T2, T4) ~1 gün; tam korpus bağlamları ~3.3 saat; smoke ve review ~2 saat; test koşuları ~5–7 saat
+(gece koşusu olabilir); elle etiketleme ~1 saat (Alper); rapor ~2 saat.
+
+## Plandan sapmalar
+
+(Henüz yok.)
