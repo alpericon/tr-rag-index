@@ -90,6 +90,13 @@ def test_label_sheet_hides_pipeline_and_judge_and_round_trips():
     assert set(labels) == set(key) and all(v is True for v in labels.values())
 
 
+def test_label_sheet_caps_per_pipeline_at_the_answers_available():
+    answers = {p: {f"d{i}#0": "c" for i in range(3)} for p in ("B0", "P1")}
+    questions = {f"d{i}#0": ("s", "r") for i in range(3)}
+    sheet, key = label_sheet(answers, questions, per_pipeline=25, seed=3)  # a 20-question dev smoke, 25 per pipeline
+    assert len(key) == 6 and sheet.count("\n") == 1 + 6
+
+
 def test_read_labels_rejects_unknown_labels():
     with pytest.raises(ValueError):
         read_labels("id,soru,referans,cevap,etiket\nx1,a,b,c,belki")
