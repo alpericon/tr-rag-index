@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 SPLIT=${1:?dev or test}; N=${2:?number of questions}
 P=~/venvs/trrag/bin/python
 V=~/venvs/trrag-vllm/bin/python
+if [ -n "${JUDGE:-}" ] && [ -z "${JUDGE_PATH:-}" ]; then echo "set JUDGE_PATH together with JUDGE" >&2; exit 2; fi
 JUDGE=${JUDGE:-Qwen/Qwen3-4B-Instruct-2507-FP8}
 JUDGE_PATH=${JUDGE_PATH:-/mnt/c/Users/alper/hf-models/Qwen3-4B-Instruct-2507-FP8}
 if [ "$SPLIT" = test ]; then D=results/m5/phase2; else D=data/cache/m5/phase2-dev; fi

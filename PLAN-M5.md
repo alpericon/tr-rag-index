@@ -222,3 +222,16 @@ Kod (T1, T2, T4) ~1 gün; tam korpus bağlamları ~3.3 saat; smoke ve review ~2 
   riski ölçüyor. Dev smoke: 80 kararın 80'i ayrıştırıldı (40 DOĞRU, 40 YANLIŞ).
 - **Etiket örneklemi düzeltmesi (T5):** `label_sheet`, hat başına 25'ten az cevap varsa (20 soruluk dev smoke)
   hata veriyordu; artık mevcut cevap sayısıyla sınırlanıyor. Test koşusunda (500 soru) etkisi yok.
+- **T6 review düzeltmeleri (ren-reviewer: APPROVE WITH FIXES, CRITICAL/HIGH yok):**
+  - Koruma artık ilk test okumasında HEAD'in `m5-prereg` etiketi olmasını şart koşuyor. İzlenmeyen
+    (untracked) dosyaları da kirli sayıyor; yalnızca `results/m5/`, `results/m5_test_d1.md` ve
+    `results/m5_phase2.md` serbest. Git dışı `contexts_full.jsonl` ile meta dosyasının sha256'sı
+    `TEST_RUN.json`'a yazılıyor ve sonraki her okumada yeniden kontrol ediliyor.
+  - Karar etiketi yuvarlanmamış farka göre veriliyor (gösterilen değer 2 ondalık). Pratikte etkisi yok.
+  - `m5_phase2.sh`: `JUDGE` verilirse `JUDGE_PATH` de verilmek zorunda (meta ile ağırlıkların ayrışmaması için).
+  - **T8 sırasında commit yapılmaz.** Koruma kayıtlı commit dışındaki HEAD'i reddeder; sonuçlar T8 bitince,
+    T10'da commit'lenir.
+  - Belge içi rastgele taban çizgisi (`random-doc`) RQ1 ve RQ2 koşularında var; retriever'dan bağımsız olduğu
+    için RQ2'deki değeri tüm tablolar için geçerli, raporda öyle belirtilir.
+  - Ertelenen (LOW): `phase2_report` test'te 500/4×500 sayım kontrolü yapmıyor; eksik kayıt KeyError ile
+    yüksek sesle düşüyor.
