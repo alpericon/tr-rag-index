@@ -73,9 +73,9 @@ def run(configs, limit):
             if FAKE:
                 scorer = OverlapScorer()
             else:
-                from trrag.retrieval.rerank import CrossEncoderReranker
+                from trrag.retrieval.rerank import make_reranker
 
-                scorer = CrossEncoderReranker(reranker, batch_size=32)
+                scorer = make_reranker(reranker, batch_size=32)
                 pairs = [(queries[q], texts[i]) for q, r in rankings.items() for i in r[:TOP_N]]
                 meta |= {"model": scorer.describe(), "n_pairs": len(pairs), "n_truncated": scorer.n_truncated(pairs)}
             t_score = time.time()

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import torch
 
-from trrag.retrieval.rerank import RERANKERS, CrossEncoderReranker
+from trrag.retrieval.rerank import RERANKERS, make_reranker
 
 ROOT = Path(__file__).resolve().parent.parent
 QUERY = "Türkiye'nin başkenti neresidir?"
@@ -29,11 +29,11 @@ for model_id in RERANKERS:
     logging.getLogger("transformers").addHandler(handler)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        rr = CrossEncoderReranker(model_id, batch_size=8)
+        rr = make_reranker(model_id, batch_size=8)
     logging.getLogger("transformers").removeHandler(handler)
     load_s = time.time() - t0
     scores = rr.score([(QUERY, d) for d in DOCS])
-    tok = rr.model.tokenizer
+    tok = rr.tokenizer if hasattr(rr, "tokenizer") else rr.model.tokenizer
     info = rr.describe() | {
         "revision": RERANKERS[model_id]["revision"],
         "load_seconds": round(load_s, 1),

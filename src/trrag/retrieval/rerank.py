@@ -24,6 +24,10 @@ RERANKERS = {
     },
     "seroe/Qwen3-Reranker-0.6B-turkish-triplet": {
         "revision": "af58458f3b6d3f255862326d51b0a1c0281c058a", "max_tokens": 512, "dtype": "bfloat16",
+        # A Qwen3ForSequenceClassification head trained with the older CrossEncoder on plain (query, text) pairs.
+        # sentence-transformers 6.3 loads it in chat-message mode, which cannot render pairs (M3 T2 smoke test), so
+        # it is scored with transformers directly: tokenizer(query, text) -> logit, as in training.
+        "plain_pairs": True,
     },
 }
 
@@ -73,3 +77,55 @@ class CrossEncoderReranker:
 
     def score(self, pairs) -> list[float]:
         return self.model.predict(list(pairs), batch_size=self.batch_size, show_progress_bar=True).tolist()
+
+
+class SeqClsPairReranker:
+    """transformers sequence classification on tokenizer(query, text) pairs (the pre-v5 CrossEncoder recipe)."""
+
+    def __init__(self, model_id: str, batch_size: int = 32, device: str = "cuda"):
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+        cfg = RERANKERS[model_id]
+        self.model_id, self.cfg, self.batch_size, self.device = model_id, cfg, batch_size, device
+        self.tokenizer = AutoTokenizer.from_pretrained(model_id, revision=cfg["revision"])
+        self.model = AutoModelForSequenceClassification.from_pretrained(
+            model_id, revision=cfg["revision"], dtype=getattr(torch, cfg["dtype"])
+        ).to(device).eval()
+        if self.tokenizer.pad_token is None:
+            self.tokenizer.pad_token = self.tokenizer.eos_token
+        self.model.config.pad_token_id = self.tokenizer.pad_token_id  # needed to find the last token per row
+
+    def describe(self) -> dict:
+        p = next(self.model.parameters())
+        return {"dtype": str(p.dtype), "max_length": self.cfg["max_tokens"], "num_labels": self.model.config.num_labels,
+                "scorer": "transformers sequence classification"}
+
+    def n_truncated(self, pairs) -> int:
+        enc = self.tokenizer([q for q, _ in pairs], [t for _, t in pairs], add_special_tokens=True)
+        return sum(len(x) > self.cfg["max_tokens"] for x in enc["input_ids"])
+
+    def score(self, pairs) -> list[float]:
+        import torch
+        from tqdm import tqdm
+
+        pairs = list(pairs)
+        order = sorted(range(len(pairs)), key=lambda i: len(pairs[i][0]) + len(pairs[i][1]))  # less padding
+        out = [0.0] * len(pairs)
+        for b in tqdm(range(0, len(order), self.batch_size), desc="Batches"):
+            idx = order[b : b + self.batch_size]
+            enc = self.tokenizer([pairs[i][0] for i in idx], [pairs[i][1] for i in idx], padding=True,
+                                 truncation="longest_first", max_length=self.cfg["max_tokens"], return_tensors="pt")
+            with torch.no_grad():
+                logits = self.model(**enc.to(self.device)).logits.float()
+            for i, v in zip(idx, logits[:, 0].tolist(), strict=True):
+                out[i] = v
+        return out
+
+
+def reranker_class(model_id: str):
+    return SeqClsPairReranker if RERANKERS[model_id].get("plain_pairs") else CrossEncoderReranker
+
+
+def make_reranker(model_id: str, batch_size: int = 32):
+    return reranker_class(model_id)(model_id, batch_size=batch_size)
