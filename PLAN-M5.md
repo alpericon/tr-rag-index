@@ -199,6 +199,19 @@ Her kod görevi test önce (kırmızı → yeşil commit'ler). GPU işleri WSL'd
 Kod (T1, T2, T4) ~1 gün; tam korpus bağlamları ~3.3 saat; smoke ve review ~2 saat; test koşuları ~5–7 saat
 (gece koşusu olabilir); elle etiketleme ~1 saat (Alper); rapor ~2 saat.
 
-## Plandan sapmalar
+## Plandan sapmalar ve uygulama netleştirmeleri (test koşusundan önce)
 
-(Henüz yok.)
+- **Ayrıştırılamayan judge kararı YANLIŞ sayılır** ve ayrıca raporlanır. Planda "ayrıca sayılır" yazıyordu ama
+  doğruluğa nasıl gireceği yazmıyordu; test sonuçları görülmeden bu şekilde sabitlendi (`phase2_records`).
+- **Faz 2 üretim ayarları:** cevap üreteci `max_model_len` 4.096 (512 token bağlam + talimat + soru + 256
+  çıktı), judge `max_model_len` 2.048 ve en fazla 8 yeni token. Hepsi `gen_contexts.py` ile, M4'teki gibi
+  devam edebilir ve parmak izli; betiğin varsayılanları M4 bağlam ayarlarıyla aynı kaldı.
+- **Etiketleme anahtarı** (hangi satır hangi hattan) `data/cache/m5/` altında, git dışında tutuluyor; böylece
+  etiketlerken yanlışlıkla görülmüyor. Etiket dosyası `results/m5/phase2/labels.csv` (UTF-8 BOM, Excel için).
+- **Faz 2 örneklemi** `stratified_sample(test, 500, seed 20261125)`; dört hat aynı 500 soruyu görür.
+- **Dev koşu yolunun aynılığı (T5, CPU kısmı):** değiştirilmiş `run_m2.py` ile dev'de yeniden koşulan
+  `bm25-lemma` ve `random-doc`, M2 sonuçlarıyla soru bazında birebir aynı (1.116 kaydın 0'ı farklı). M2'deki
+  `bm25-lemma` dosyasında yalnızca satır sırası farklı.
+- **TDD notu:** `planned_runs` kapsama testi `run_m5.py`'den sonra yazıldı (kırmızı aşaması yok). Faz 2
+  düzenleme kodu (`run_m5.py phase2-*`) birim testsiz; test edilmiş `trrag.answer` yardımcılarını çağıran
+  yapıştırıcı kod, T5 dev smoke ile uçtan uca çalıştırılıyor.
