@@ -49,7 +49,8 @@ def test_prompt_puts_the_document_first_and_the_chunk_last():
     span = Span("d", 32, len(doc))
     prompt = build_prompt(doc, span, (0, len(doc)))
     assert prompt.startswith("<belge>\n" + doc + "\n</belge>")
-    assert prompt.index(doc[32:]) > prompt.index("</belge>")
+    assert prompt.endswith("Yalnızca bağlamı yaz, başka bir şey yazma.")
+    assert prompt.index("<parça>\n" + doc[32:] + "\n</parça>") > prompt.index("</belge>")
     # the prefix shared by every chunk of a document ends with the document
     assert build_prompt(doc, Span("d", 0, 31), (0, len(doc))).split("</belge>")[0] == prompt.split("</belge>")[0]
     assert PROMPT_TEMPLATE.count("{doc}") == 1 and PROMPT_TEMPLATE.count("{chunk}") == 1
