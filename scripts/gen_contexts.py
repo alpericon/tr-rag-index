@@ -1,0 +1,85 @@
+"""Generate chunk contexts with vLLM (PLAN-M4 T3). Runs in ~/venvs/trrag-vllm and does not import trrag.
+
+  python scripts/gen_contexts.py PROMPTS.jsonl OUT.jsonl [--model M --revision R] [--block 1024]
+
+PROMPTS.jsonl: {"id", "doc_id", "prompt"} per chunk, grouped by document (written by run_m4.py export-prompts).
+OUT.jsonl: {"id", "context", "finish_reason", "n_tokens"} per chunk; a rerun skips ids already written.
+OUT.meta.json: model, revision, versions, settings, seconds, generated tokens, chunks/s (of this invocation).
+"""
+import argparse
+import json
+import time
+from pathlib import Path
+
+MODELS = {  # PLAN-M4 "Yazmadan önce kontrol edilen gerçekler"
+    "Qwen/Qwen3-4B-Instruct-2507-FP8": "8591804019c8b22094c3b5b4454e0edc05dffc98",
+    "Qwen/Qwen3-4B-AWQ": "74d4bd2bd4bff9cafc9345221320bffb08b406a3",
+}
+MAX_NEW_TOKENS = 128
+MAX_MODEL_LEN = 8704  # 7680-token document window + chunk (<= 256) + instruction + chat template + output
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("prompts", type=Path)
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--model", default="Qwen/Qwen3-4B-Instruct-2507-FP8", choices=list(MODELS))
+    # Weights downloaded on the Windows side (snapshot of --model at its pinned revision): the hf_xet download
+    # inside WSL crashed the WSL VM twice (M4 T4 smoke), so vLLM loads from this local copy instead.
+    ap.add_argument("--model-path", default=None)
+    ap.add_argument("--block", type=int, default=1024)
+    # the Windows display keeps ~1.1 GiB of the 8 GiB card, so vLLM's 0.9 default does not fit (M4 T4 smoke)
+    ap.add_argument("--gpu-memory-utilization", type=float, default=0.84)
+    a = ap.parse_args()
+
+    import torch
+    import vllm
+    from vllm import LLM, SamplingParams
+
+    rows = [json.loads(x) for x in a.prompts.read_text(encoding="utf-8").splitlines()]
+    done = set()
+    if a.out.exists():
+        done = {json.loads(x)["id"] for x in a.out.read_text(encoding="utf-8").splitlines() if x.strip()}
+    todo = [r for r in rows if r["id"] not in done]
+    print(f"{len(rows):,} prompts, {len(done):,} already done, {len(todo):,} to generate", flush=True)
+
+    t_load = time.time()
+    source = {"model": a.model_path} if a.model_path else {"model": a.model, "revision": MODELS[a.model]}
+    llm = LLM(**source, max_model_len=MAX_MODEL_LEN, enable_prefix_caching=True,
+              gpu_memory_utilization=a.gpu_memory_utilization, seed=0)
+    load_s = time.time() - t_load
+    params = SamplingParams(temperature=0.0, max_tokens=MAX_NEW_TOKENS)
+    chat_kwargs = {"enable_thinking": False}  # no-op for Instruct-2507, needed for the hybrid Qwen3-4B
+    t0, n_tok, n_len = time.time(), 0, 0
+    with a.out.open("a", encoding="utf-8", newline="\n") as f:
+        for b in range(0, len(todo), a.block):
+            block = todo[b : b + a.block]
+            outs = llm.chat([[{"role": "user", "content": r["prompt"]}] for r in block], params,
+                            chat_template_kwargs=chat_kwargs, use_tqdm=False)
+            for r, o in zip(block, outs, strict=True):
+                c = o.outputs[0]
+                n_tok += len(c.token_ids)
+                n_len += c.finish_reason == "length"
+                f.write(json.dumps({"id": r["id"], "context": c.text, "finish_reason": c.finish_reason,
+                                    "n_tokens": len(c.token_ids)}, ensure_ascii=False) + "\n")
+            f.flush()
+            el = time.time() - t0
+            print(f"  {b + len(block):,}/{len(todo):,}  {(b + len(block)) / el:.1f} chunks/s  {n_tok / el:.0f} tok/s",
+                  flush=True)
+    seconds = time.time() - t0
+    meta = {
+        "model": a.model, "revision": MODELS[a.model], "model_path": a.model_path, "vllm": vllm.__version__, "torch": torch.__version__,
+        "max_new_tokens": MAX_NEW_TOKENS, "max_model_len": MAX_MODEL_LEN, "temperature": 0.0,
+        "prefix_caching": True, "gpu_memory_utilization": a.gpu_memory_utilization,
+        "n_generated": len(todo), "load_seconds": round(load_s, 1), "seconds": round(seconds, 1),
+        "generated_tokens": n_tok, "finish_length": n_len,
+        "chunks_per_second": round(len(todo) / max(seconds, 1e-9), 2),
+        # vLLM's engine runs in its own process, so this is the device-wide use at the end (KV cache included)
+        "device_used_gib": round((lambda f, t: (t - f) / 2**30)(*torch.cuda.mem_get_info()), 2),
+    }
+    a.out.with_name(a.out.name + ".meta.json").write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
+    print(json.dumps(meta))
+
+
+if __name__ == "__main__":
+    main()
