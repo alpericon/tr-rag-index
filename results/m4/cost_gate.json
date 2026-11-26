@@ -1,0 +1,44 @@
+{
+ "chunks": {
+  "gate": 495,
+  "full": 33341,
+  "sub": 11567
+ },
+ "chunks_per_second": 0.97,
+ "estimated_hours": {
+  "full": 9.55,
+  "sub": 3.31
+ },
+ "rule": "full <= 4 h, sub <= 12 h",
+ "corpus": "sub",
+ "generation": {
+  "fingerprint": {
+   "prompts_sha256": "0e1637dd07e34cbc004668dcac034ba7955fb41249f1c313908f77d1a900d14e",
+   "model": "Qwen/Qwen3-4B-AWQ",
+   "revision": "74d4bd2bd4bff9cafc9345221320bffb08b406a3",
+   "max_new_tokens": 128,
+   "temperature": 0.0
+  },
+  "runs": [
+   {
+    "model_path": "/mnt/c/Users/alper/hf-models/Qwen3-4B-AWQ",
+    "vllm": "0.33.0",
+    "torch": "2.14.0+cu130",
+    "max_model_len": 8704,
+    "prefix_caching": true,
+    "gpu_memory_utilization": 0.84,
+    "max_num_seqs": null,
+    "n_generated": 495,
+    "load_seconds": 83.9,
+    "seconds": 508.8,
+    "generated_tokens": 48176,
+    "finish_length": 138
+   }
+  ],
+  "n_generated": 495,
+  "seconds": 508.8,
+  "generated_tokens": 48176,
+  "finish_length": 138,
+  "chunks_per_second": 0.97
+ }
+}
