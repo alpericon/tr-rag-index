@@ -72,7 +72,7 @@ def test_inputs_are_hashed_on_first_open_and_rechecked(paths, tmp_path):
     ctx = tmp_path / "contexts_full.jsonl"
     ctx.write_text("a\n", encoding="utf-8")
     open_test_run(record, plan, env=env, git=FakeGit(), inputs=[ctx])
-    assert len(json.loads(record.read_text(encoding="utf-8"))["inputs"][str(ctx)]) == 64
+    assert len(json.loads(record.read_text(encoding="utf-8"))["inputs"]["contexts_full.jsonl"]) == 64
     open_test_run(record, plan, env=env, git=FakeGit(), inputs=[ctx])
     ctx.write_text("b\n", encoding="utf-8")
     with pytest.raises(TestGuardError, match="contexts_full"):
@@ -135,3 +135,19 @@ def test_load_split_test_needs_the_guard(monkeypatch):
         run_m2.load_split("test")
     with pytest.raises(ValueError):
         run_m2.load_split("train")
+
+
+def test_inputs_are_keyed_by_name_and_unknown_inputs_refused(paths, tmp_path):
+    record, plan = paths
+    env = {"TRRAG_TEST_RUN": "1"}
+    ctx = tmp_path / "contexts_full.jsonl"
+    ctx.write_text("a\n", encoding="utf-8")
+    open_test_run(record, plan, env=env, git=FakeGit(), inputs=[ctx])
+    ctx.write_text("b\n", encoding="utf-8")
+    other_spelling = tmp_path / "." / "contexts_full.jsonl"
+    with pytest.raises(TestGuardError, match="contexts_full"):
+        open_test_run(record, plan, env=env, git=FakeGit(), inputs=[other_spelling])
+    extra = tmp_path / "new.jsonl"
+    extra.write_text("x", encoding="utf-8")
+    with pytest.raises(TestGuardError, match="new.jsonl"):
+        open_test_run(record, plan, env=env, git=FakeGit(), inputs=[extra])
