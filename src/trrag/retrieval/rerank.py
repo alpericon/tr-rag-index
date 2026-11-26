@@ -32,6 +32,17 @@ RERANKERS = {
 }
 
 
+def config_name(pool: str, reranker: str | None) -> str:
+    """'<pool>' or '<pool>+rerank:<reranker>' (pool may itself be 'hybrid:a+b')."""
+    return pool if reranker is None else f"{pool}+rerank:{reranker}"
+
+
+def parse_config(name: str) -> tuple[str, str | None]:
+    """Inverse of config_name: (pool, reranker or None)."""
+    pool, sep, reranker = name.partition("+rerank:")
+    return (pool, reranker) if sep else (name, None)
+
+
 def rerank(rankings: Mapping[str, Sequence[int]], queries: Mapping[str, str], texts: Sequence[str], scorer,
            top_n: int) -> dict[str, list[int]]:
     """Reorder each ranking's first top_n items by scorer score (stable on ties); keep the rest as is."""
@@ -67,7 +78,8 @@ class CrossEncoderReranker:
 
     def describe(self) -> dict:
         p = next(self.model.model.parameters())
-        return {"dtype": str(p.dtype), "max_length": self.model.max_length, "num_labels": self.model.num_labels}
+        return {"dtype": str(p.dtype), "max_length": self.model.max_length, "num_labels": self.model.num_labels,
+                "revision": self.cfg["revision"]}
 
     def n_truncated(self, pairs) -> int:
         """Pairs over the cap; for template-based models the estimated template length is added (approximate)."""
@@ -99,7 +111,7 @@ class SeqClsPairReranker:
     def describe(self) -> dict:
         p = next(self.model.parameters())
         return {"dtype": str(p.dtype), "max_length": self.cfg["max_tokens"], "num_labels": self.model.config.num_labels,
-                "scorer": "transformers sequence classification"}
+                "scorer": "transformers sequence classification", "revision": self.cfg["revision"]}
 
     def n_truncated(self, pairs) -> int:
         enc = self.tokenizer([q for q, _ in pairs], [t for _, t in pairs], add_special_tokens=True)

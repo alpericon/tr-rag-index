@@ -21,7 +21,7 @@ import run_m2 as m2
 from trrag.eval.run import evaluate, summarize
 from trrag.eval.tokens import qwen_token_offsets
 from trrag.experiment import pick_best
-from trrag.retrieval.rerank import RERANKERS, rerank
+from trrag.retrieval.rerank import RERANKERS, config_name, rerank
 from trrag.text import words
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,10 +42,6 @@ class OverlapScorer:
 
 def m2_selection():
     return json.loads((m2.ROOT / "results" / "m2" / "selection.json").read_text(encoding="utf-8"))
-
-
-def config_name(pool, reranker):
-    return pool if reranker is None else f"{pool}+rerank:{reranker}"
 
 
 def run(configs, limit):
@@ -157,7 +153,8 @@ def report(base):
     if not SMOKE:
         path = m2.ROOT / "results" / "m2" / "selection.json"
         sel = json.loads(path.read_text(encoding="utf-8"))
-        sel["m4_base"] = choice
+        sel["m4_base"] = choice  # trrag.retrieval.rerank.parse_config(choice) -> (pool, reranker)
+        sel["m4_base_params"] = {"top_n": TOP_N, "pool_k": m2.K, "rrf_k": 60}
         path.write_text(json.dumps(sel, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 

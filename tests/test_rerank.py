@@ -85,7 +85,7 @@ def test_parse_config_inverts_config_name():
 
 def test_seqcls_scores_come_back_in_input_order():
     # M3 review LOW: score() sorts pairs by length for batching; results must be unsorted correctly.
-    import torch
+    torch = pytest.importorskip("torch")  # GPU env only (WSL); the Windows venv has no torch
 
     from trrag.retrieval.rerank import SeqClsPairReranker
 

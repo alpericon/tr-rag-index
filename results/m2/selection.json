@@ -3,5 +3,10 @@
  "rq2_sparse": "bm25-lemma",
  "rq3_dense": "intfloat/multilingual-e5-large",
  "m3_base": "intfloat/multilingual-e5-large",
- "m4_base": "hybrid:bm25-lemma+intfloat/multilingual-e5-large+rerank:BAAI/bge-reranker-v2-m3"
+ "m4_base": "hybrid:bm25-lemma+intfloat/multilingual-e5-large+rerank:BAAI/bge-reranker-v2-m3",
+ "m4_base_params": {
+  "top_n": 50,
+  "pool_k": 100,
+  "rrf_k": 60
+ }
 }

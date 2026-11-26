@@ -1,6 +1,6 @@
 # M3 planı: RQ5, reranker (D1, yalnızca dev)
 
-**Durum: ONAYLANDI 2026-11-26.** Tasarım: [docs/design.md](docs/design.md) (§4 metrikler dondurulmuş, ana bütçe 512).
+**Durum: ONAYLANDI 2026-11-26; TAMAMLANDI 2026-11-26 (T6 review APPROVE, LOW bulgular düzeltildi).** Tasarım: [docs/design.md](docs/design.md) (§4 metrikler dondurulmuş, ana bütçe 512).
 Önceki aşama: [PLAN-M2.md](PLAN-M2.md), seçimler `results/m2/selection.json`.
 
 ## Neden
@@ -134,13 +134,16 @@ başına, hit@512 %84.7, answer@512 %91.9.
   Türkçe karakterleri düşürüyor (ş→s, ğ→g, ç→c...). answer@512'de fark anlamlı değil (9'a 13).
 - **Türkçeye ince ayarlı modeller:**
   - seroe/bge-reranker: tabanı olan bge-reranker ile pratikte aynı (%89.2 ve %89.5).
-  - seroe/Qwen3: çöküyor (%40.6, 16 kazanç, 508 kayıp). Bunun puanlayıcı hatası olmadığını kontrol ettim:
-    batch=1 ve batch=32 ile puanlar en fazla 0.16 farklı (bf16 gürültüsü), ve girişler model kartındaki
-    kullanımla aynı biçimde (düz çiftler) veriliyor. Modelin eğitim verisi soru–pasaj değil, telekom alanında
+  - seroe/Qwen3: çöküyor (%40.6, 16 kazanç, 508 kayıp). Puanlayıcı için yapılan kontroller: Giriş biçimi eğitimdekiyle aynı (düz çiftler, ayraç
+    yok). batch=1 ve batch=32 ile puanlar en fazla 0.16 farklı (bf16 gürültüsü). Model kendi model kartındaki
+    örnekte parafrazı açık farkla birinci sıraya koyuyor (4.8'e karşı en fazla -5.9;
+    `results/m3/seroe_qwen_check.json`). Modelin eğitim verisi soru–pasaj değil, telekom alanında
     parafraz cümle çiftleri. Bu yüzden sonuç "bu model bu görev için uygun değil" diye okunmalı, "Türkçe
     ince ayar zarar verir" diye değil.
 - **Hız:** MiniLM saniyede 1.226 çift, bge 205, Qwen3 52. Qwen3 bge'den 4 kat yavaş ve hit@512'de bge'den geride.
-- **M4 tabanı (önceden kayıtlı kural):** `hybrid:bm25-lemma+e5 + bge-reranker` (%89.8). e5 havuzu ile bge-reranker
-  (%89.5) arasındaki fark çok küçük. Reranker'dan sonra BM25'i eklemek artık zarar vermiyor; M2'deki hybrid
-  sorunu reranker ile ortadan kalkıyor.
+- **M4 tabanı (önceden kayıtlı kural):** `hybrid:bm25-lemma+e5 + bge-reranker` (%89.8). e5 havuzu ile
+  bge-reranker'dan (%89.5) ayırt edilemiyor: 4 kazanç, 1 kayıp, p=0.375. Yani seçim yalnızca 3 soruya dayanıyor.
+  BM25 havuza reranker'dan önce giriyor. Reranker ile birlikte hybrid havuzu, M2'deki gibi e5'in gerisinde
+  kalmıyor. `selection.json`'da tabanın yanında `m4_base_params` da var (top_n=50, pool_k=100, rrf_k=60);
+  taban `parse_config` ile yeniden kurulabiliyor.
 - **Kontrol:** Reranker'sız e5 satırı, M2 RQ3'teki e5 sonucuyla soru bazında birebir aynı (1.116 kaydın 0'ı farklı).
