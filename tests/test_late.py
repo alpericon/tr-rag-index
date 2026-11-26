@@ -9,7 +9,7 @@ from trrag.retrieval.late import late_chunk_doc, pack_windows, pool_spans
 def test_packing_keeps_order_and_never_splits_a_chunk():
     sizes = [3, 4, 2, 5, 1]
     windows, oversize = pack_windows(len(sizes), lambda i, j: sum(sizes[i:j]), max_tokens=7)
-    assert windows == [(0, 2), (2, 3), (3, 5)]
+    assert windows == [(0, 2), (2, 4), (4, 5)]
     assert oversize == []
     assert [k for i, j in windows for k in range(i, j)] == list(range(len(sizes)))
 
