@@ -60,3 +60,13 @@ def test_scorer_returning_too_few_scores_fails_loudly():
 def test_every_reranker_capped_at_512_tokens():
     # M3 T4 review MEDIUM: PLAN-M3 fixes reranker input at 512 tokens.
     assert {m["max_tokens"] for m in RERANKERS.values()} == {512}
+
+
+def test_plain_pair_models_use_the_sequence_classification_reranker():
+    # M3 T2 smoke: sentence-transformers 6.3 loads seroe/Qwen3-...-turkish-triplet in chat-message mode, which
+    # cannot render (query, text) pairs; it is scored with transformers directly, as it was trained.
+    from trrag.retrieval.rerank import CrossEncoderReranker, SeqClsPairReranker, reranker_class
+
+    assert reranker_class("seroe/Qwen3-Reranker-0.6B-turkish-triplet") is SeqClsPairReranker
+    assert reranker_class("BAAI/bge-reranker-v2-m3") is CrossEncoderReranker
+    assert reranker_class("Qwen/Qwen3-Reranker-0.6B") is CrossEncoderReranker
