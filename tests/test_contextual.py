@@ -88,3 +88,12 @@ def test_non_turkish_flags_foreign_scripts_only():
     assert not non_turkish("Café Müller, São Paulo ve Ñandú")  # Latin titles in the corpus (M4 smoke)
     assert non_turkish("Bu parça 安卡拉 hakkında.")
     assert non_turkish("Это Анкара")
+
+
+@pytest.mark.parametrize("full, sub, expected", [
+    (1.0, 0.5, "full"), (4.0, 1.0, "full"), (4.01, 1.0, "sub"), (20.0, 12.0, "sub"), (30.0, 12.01, "stop"),
+])
+def test_cost_gate_rule_boundaries(full, sub, expected):
+    from trrag.contextual import decide_corpus
+
+    assert decide_corpus(full, sub) == expected  # PLAN-M4: <= 4 h full; <= 12 h sub; otherwise stop
