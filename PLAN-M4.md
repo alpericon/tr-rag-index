@@ -1,0 +1,208 @@
+# M4 planı: RQ4, contextual retrieval ve late chunking (D1, yalnızca dev)
+
+**Durum: ONAYLANDI 2026-11-26.** Tasarım: [docs/design.md](docs/design.md) (§2 RQ4, §4 metrikler dondurulmuş,
+§5 hesaplama). Önceki aşama: [PLAN-M3.md](PLAN-M3.md), seçimler `results/m2/selection.json`
+(`m4_base`, `m4_base_params`).
+
+## Neden
+
+M2 ve M3'te chunk'lar bağlamlarından kopuk olarak indekslendi: "1923'te başkent oldu" diyen bir chunk, hangi
+şehirden bahsettiğini söylemiyorsa ne BM25 ne de embedder onu "Ankara" sorgusuna bağlayabilir. RQ4 bu bilgiyi
+indeksleme zamanında chunk'a geri vermenin iki yolunu karşılaştırıyor:
+
+- **Contextual retrieval:** Bir LLM, dokümanın tamamını görerek her chunk için kısa bir bağlam cümlesi yazar.
+  Bu cümle chunk'ın önüne eklenir ve chunk BM25'e de embedder'a da bu haliyle verilir.
+- **Late chunking:** LLM yok. Uzun bağlamlı bir embedder önce dokümanın tamamını kodlar. Ardından her chunk'ın
+  token vektörleri ortalanır, böylece her chunk vektörü dokümanın geri kalanını "görmüş" olur.
+
+İki yöntemin maliyeti çok farklı: contextual retrieval chunk başına bir LLM çağrısı, late chunking ise
+neredeyse normal embedding kadar. Soru şu: Türkçe uzun dokümanlarda bu ek bağlam, M3'ün güçlü tabanının
+(hit@512 %89.8) üstüne bir şey katıyor mu? Taban zaten yüksek olduğu için hat düzeyindeki farkların küçük
+olması beklenir. Etkiyi asıl bileşen düzeyinde, reranker'sız karşılaştırmalarda göreceğiz.
+
+Test setine dokunulmaz. Dev sonuçları seçimdir; iddialar M5'te kurulur.
+
+## Yazmadan önce kontrol edilen gerçekler (2026-11-26)
+
+- **Korpus (struct-256):** 2.790 doküman, 33.341 chunk (doküman başına ~12). Dev soruları 558 dokümandan
+  geliyor (6.215 chunk). Arama M2 ve M3'te olduğu gibi tüm korpus üzerinde yapılıyor.
+- **Doküman uzunlukları (Qwen3 token):** medyan 1.013, ortalama 1.622, en uzun 20.436. 55 doküman 8.192
+  token'ı aşıyor.
+- **LLM çalışma ortamı:** WSL'de `~/venvs/tinysql` içinde vLLM 0.33.0 zaten kurulu. trrag venv'inde vLLM yok.
+  vLLM'in kendi torch pin'i olduğu için iki venv karıştırılmaz (aşağıda T3).
+- **Bağlam üreteci adayları (HF, Apache-2.0, gated değil):**
+
+  | Model | Revizyon | Not |
+  |---|---|---|
+  | `Qwen/Qwen3-4B-Instruct-2507-FP8` | `85918040` | Birincil. Düşünme modu olmayan instruct sürümü; FP8 ağırlıkları ~4.5 GB, Ampere'de vLLM'in weight-only FP8 yolu ile çalışır |
+  | `Qwen/Qwen3-4B-AWQ` | `74d4bd2b` | Yedek. FP8 yüklenmezse ya da KV cache'e çok az yer kalırsa; `enable_thinking=False` ile |
+
+  Tasarımda "Qwen3-4B" yazıyor. Instruct-2507 aynı ailenin düşünme modu olmayan, daha yeni sürümü. Bu bir
+  sapma, raporda belirtilir.
+- **Embedder'ların pooling'i (late chunking için kritik):**
+  - `multilingual-e5-large` **mean pooling** kullanıyor. Late chunking'in doğal yöntemi zaten bu. Ama girişi
+    512 token ile sınırlı, yani doküman 512 token'lık pencerelerle kodlanabiliyor.
+  - `bge-m3` **CLS pooling** kullanıyor ve 8.192 token alıyor. Late chunking için token ortalaması
+    gerekiyor; bu, modelin eğitildiği pooling değil. Bu yüzden aşağıda bir pooling kontrolü var.
+- **Ek paket ya da model indirmesi:** Yalnızca bağlam üreteci (~4.5 GB) ve muhtemelen ayrı bir vLLM venv'i
+  (T3). bge-m3 ve e5 zaten cache'te.
+
+## Sabit kararlar (önceden kayıtlı)
+
+### Ortak
+- **Chunking:** `struct-256`. **Taban:** `m4_base` = `hybrid:bm25-lemma+e5` havuzu, ilk 50'si
+  `bge-reranker-v2-m3` ile yeniden sıralanıyor (`top_n 50, pool_k 100, rrf_k 60`). `parse_config` ile kurulur.
+- **Metrik değişmez.** Bütçe doldurma, gold ve bütün metrikler orijinal chunk span'leri üzerinden hesaplanır.
+  Eklenen bağlam yalnızca indekste yaşar; 512 token'lık bütçeye girmez. Bu Anthropic'in tarifiyle aynı.
+  Raporda "bağlam bütçeye sayılmadı" diye belirtilir.
+- **Metrikler:** Ana metrik hit@512. Yardımcılar: answer@512, nDCG@10, MRR, @1024. Ayrıca maliyet: üretim
+  süresi, üretilen token, chunk/s.
+- **İstatistik:** Exact McNemar ve Holm düzeltmesi, betimsel olarak; hem hit@512 hem answer@512 için.
+
+### RQ4a: Contextual retrieval
+- **Üreteç:** `Qwen3-4B-Instruct-2507-FP8`, greedy (temperature 0), en fazla 128 yeni token, vLLM'de prefix
+  caching açık. Doküman prompt'un başında, chunk sonunda durur; böylece bir dokümanın bütün chunk'ları aynı
+  önbelleğe alınmış ön eki paylaşır.
+- **Prompt (Anthropic'in contextual retrieval prompt'unun Türkçe uyarlaması):**
+  ```
+  <belge>
+  {doküman}
+  </belge>
+  Bu belgenin içinden konumlandırmak istediğimiz parça şu:
+  <parça>
+  {chunk}
+  </parça>
+  Bu parçayı belgenin geneli içinde konumlandıran, parçanın aranarak bulunmasını kolaylaştıracak kısa ve öz
+  bir bağlam yaz. Yalnızca bağlamı yaz, başka bir şey yazma.
+  ```
+- **Uzun dokümanlar:** 7.680 Qwen token'ını aşan dokümanlarda (55 doküman) LLM'e, chunk'ı içeren 7.680
+  token'lık bir pencere verilir. Pencere chunk'ı ortalayacak şekilde konur, doküman sınırlarında kaydırılır.
+- **Bağlamlı metin:** `bağlam + "\n\n" + chunk`. BM25-lemma ve e5 bu metni indeksler (e5'te `passage: `
+  önekiyle). Reranker **orijinal chunk'ı** puanlar. Reranker'ın da bağlamlı metni gördüğü bir varyant ek
+  koşu olarak raporlanır.
+- **Kayıt:** Üretim çıktısı `data/cache` altında tutulur (git'e girmez). `results/m4` altına şunlar yazılır:
+  model ve revizyon, prompt hash'i, `finish_reason=length` olan çıktı sayısı, Türkçe olmayan çıktı sayısı
+  (basit bir karakter kontrolü), dosyanın sha256'sı ve rastgele 20 örnek.
+
+### RQ4b: Late chunking
+- **e5 (birincil, tabanın embedder'ı):** Dokümanın chunk'ları sırayla, bütün chunk'lar olarak ≤510 token'lık
+  pencerelere paketlenir (`passage: ` öneki dahil). Her pencere tek seferde kodlanır. Bir chunk'ın vektörü,
+  karakter aralığı o chunk'a düşen token vektörlerinin ortalamasıdır (önek ve özel token'lar hariç), sonra
+  L2-normalize edilir. Sorgular normal e5 ile kodlanır. Karşılaştırma: M2'deki e5.
+- **bge-m3 (uzun bağlam):** Doküman, bütün chunk'lar olarak ≤8.192 token'lık pencerelere paketlenir (doküman
+  bunu aşmıyorsa tek pencere). Chunk vektörü yine token ortalaması. Pooling değiştiği için iki kontrol var:
+  - **naive-mean:** Her chunk tek başına kodlanır, token ortalaması alınır. Late chunking'in asıl
+    karşılaştırması bununla, çünkü tek fark doküman bağlamı.
+  - **naive-CLS:** M2'deki standart bge-m3.
+
+  Sorgular iki pooling'le de kodlanır; her chunk vektörü kendi pooling'iyle kodlanmış sorguyla eşleştirilir.
+
+### Bileşen düzeyi (reranker'sız)
+1. `bm25-lemma` ile `ctx-bm25-lemma`
+2. `e5` ile `ctx-e5`
+3. `e5` ile `late-e5`
+4. `bge-m3-mean` ile `late-bge-m3`; ayrıca `bge-m3` (CLS)
+5. `hybrid` ile `ctx-hybrid` (ctx-bm25-lemma + ctx-e5)
+
+### Hat düzeyi ve seçim kuralı (dev)
+- **C0:** `m4_base`, yeniden hesaplanır.
+- **C1:** contextual. Havuz ctx-bm25-lemma + ctx-e5, reranker orijinal chunk'ı görür.
+- **C2:** late chunking. Havuz bm25-lemma + en iyi late dense; bu, hit@512'ye göre `late-e5` ya da
+  `late-bge-m3`.
+- **C3:** ikisi birlikte. Havuz ctx-bm25-lemma + en iyi late dense.
+
+Seçim: hit@512'si en yüksek olan M5 konfigürasyonu olur. Eşitlikte önce gelen kazanır (C0 önce). Yani ek
+bağlam, tabanı dev'de geçemiyorsa seçilmez.
+
+### Maliyet kapısı ve korpus kararı (tasarım §5)
+- 50 dokümanlık, seed'li bir örnekte üretim ölçülür ve 33.341 chunk'a göre süre tahmini yapılır.
+- **≤ 4 saat:** Tüm D1 korpusu kullanılır. M2 ve M3 sonuçlarıyla doğrudan karşılaştırılabilir, taban yeniden
+  koşulmaz.
+- **4–12 saat:** Alt korpus. 558 dev dokümanı ve seed'li rastgele 442 diğer doküman, toplam 1.000 doküman.
+  Taban ve bütün karşılaştırmalar bu alt korpusta yeniden koşulur.
+- **Alt korpus için de > 12 saat:** Durulur ve Alper'e sorulur.
+
+## Görevler
+
+### T1: Contextual modülü (`src/trrag/contextual.py`)
+- `doc_window(offsets, span, max_tokens)`: chunk'ı ortalayan, doküman sınırlarına kaydırılan karakter
+  penceresi.
+- `build_prompt(doc_text, span, window)` ve `contextual_texts(spans, texts, contexts)`.
+- `cache_key(model, revision, prompt_template, spans, texts)`: embedder cache'iyle aynı mantık.
+- **Testler:**
+  1. kısa dokümanda pencere bütün doküman;
+  2. uzun dokümanda pencere chunk'ı içeriyor ve sınırı aşmıyor;
+  3. doküman başı ve sonundaki chunk'larda pencere kayıyor;
+  4. prompt doküman önde, chunk sonda (prefix paylaşımı);
+  5. bağlamlı metin `bağlam\n\nchunk`; eksik bağlam hata veriyor;
+  6. cache anahtarı model, revizyon, prompt veya metin değişince değişiyor.
+
+### T2: Late chunking modülü (`src/trrag/retrieval/late.py`)
+- `pack_windows(spans, token_counts, max_tokens)`: chunk'ları bölmeden sırayla pencerelere paketler. Tek
+  başına sınırı aşan bir chunk kendi penceresinde kesilir ve bu sayılır.
+- `pool_spans(hidden, offsets, spans, skip)`: saf numpy. Karakter aralığı span'e düşen token'ların ortalaması;
+  önek ve özel token'lar hariç; L2 normalize.
+- `LateChunkingEncoder`: transformers `AutoModel`, lazy import, sabit revizyon; `describe()`. Cache, dense
+  cache anahtarına `late` ve pencere ayarları eklenerek tutulur.
+- **Testler (sahte hidden state ile):**
+  1. paketleme sırayı koruyor ve hiçbir chunk'ı bölmüyor;
+  2. sınırı aşan chunk ayrı pencerede ve sayılıyor;
+  3. token'lar doğru span'e gidiyor (span sınırına denk gelen token dahil);
+  4. önek token'ları ortalamaya girmiyor;
+  5. vektörler birim uzunlukta;
+  6. hiç token'ı olmayan span hata veriyor.
+
+### T3: Scriptler
+- `scripts/setup_vllm.sh`: ayrı bir `~/venvs/trrag-vllm` kurar, `vllm==0.33.0` (tinysql'deki sürüm; uv
+  cache'ten gelmesi beklenir). Başka bir projenin venv'ine bağımlı kalınmaz. İndirme çok yavaşsa yedek olarak
+  tinysql venv'i yalnızca okuma amaçlı kullanılır ve bu bir sapma olarak yazılır.
+- `scripts/gen_contexts.py` (vLLM venv'inde koşar, trrag import etmez): prompt JSONL'ını okur, bağlam JSONL'ı
+  yazar. Yarıda kalırsa devam edebilir. Süre, token ve `finish_reason` kaydeder.
+- `scripts/run_m4.py` (trrag venv'i). Komutlar:
+  - `export-prompts [--docs N --seed S]`: prompt JSONL'ını yazar;
+  - `cost`: kapı ölçümünü okur ve korpus kararını kurala göre yazar;
+  - `rq4-ctx`: bağlamlı BM25, e5 ve hybrid;
+  - `rq4-late`: late-e5, late-bge-m3, bge-m3-mean;
+  - `rq4-pipeline`: C0–C3 ve reranker'ın bağlamlı metni gördüğü varyant;
+  - `report-rq4`: `results/m4_rq4_dev.md` ve `selection.json`'a `m5_config`.
+- Yalnızca dev (`assert_dev_only`). `TRRAG_M4_OUT` ile smoke çıktısı ayrı tutulur. CPU smoke testi için sahte
+  bağlam (chunk'ın ilk cümlesi) ve sahte late encoder kullanılır; sahte sonuçlar asıl `results/m4`'e
+  yazılamaz.
+
+### T4: Smoke testi (WSL)
+- vLLM ile 3 dokümanda bağlam üretimi: yükleme, tepe VRAM, chunk/s, örnek çıktılar.
+- Late encoder: biri 8k'yı aşan 3 dokümanda e5 ve bge-m3; tepe VRAM.
+- Üretilen 20 bağlam Türkçe olarak okunur ve kalitesi Alper'e özetlenir.
+- **Bitti sayılır, eğer:** Bağlamlar Türkçe, kısa ve doğru dokümana ait. Late vektörler, aynı chunk'ın naive
+  vektörüne yakın ama ondan farklı. Değilse koşudan önce durulur.
+
+### T5: Görev review'ı
+- GPU koşusundan önce T1–T4 için `ren-reviewer`. MEDIUM ve üstü bulgular koşudan önce düzeltilir.
+
+### T6: Maliyet kapısı (WSL)
+- 50 dokümanda üretim ve `cost` komutu. Korpus kararı kurala göre otomatik verilir ve Alper'e bildirilir.
+
+### T7: RQ4 koşuları (WSL, Terminal panelinde)
+- Bağlam üretimi (tahmini 1–4 saat, kapıya göre), ardından `rq4-ctx`, `rq4-late`, `rq4-pipeline` ve rapor.
+
+### T8: M4 review ve kapanış
+- Tüm M4 için `ren-reviewer`. Sonuç bölümü dev gözlemi diliyle yazılır, sapmalar kaydedilir. Ardından merge
+  için Alper'e sorulur.
+
+## Kurallar
+
+Test-first, `(red)`/`(green)` commit'leri, `m4` dalında. Commit yalnızca pytest'in çıkış kodu 0 ise atılır. GPU
+işleri Terminal panelinde koşulur. Test seti hiçbir scripte girmez. Claude API kullanılmaz (tasarım §5,
+beklemede).
+
+## Kapsam dışı
+
+- D2 (mevzuat) alt korpusu: M1 bitmeden yapılamaz. Mevzuatta RQ4, M1'den sonra ek koşu olarak yapılır.
+- Bağlamı bütçeye sayan varyant.
+- Farklı üreteç modelleri ya da prompt taraması.
+- Late chunking için ince ayarlı modeller (ör. jina-v3; lisansı NC).
+- Qwen3-Embedding ile late chunking (son token pooling, nedensel model).
+
+## Tahmini süre
+
+Kod bir gün; bağlam üretimi 1–4 saat (kapı belirler); diğer koşular ~1 saat; review yarım gün.
