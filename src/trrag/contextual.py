@@ -5,7 +5,7 @@ prompts and assembles the contextual texts, so it stays importable on CPU.
 """
 import hashlib
 import json
-import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 
 from trrag.data.types import Span
@@ -64,9 +64,7 @@ def cache_key(model: str, revision: str, template: str, settings: Mapping, spans
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-_LATIN_TR = re.compile(r"[A-Za-zÇĞİÖŞÜçğıöşüÂÎÛâîû]")
-
-
 def non_turkish(text: str) -> bool:
-    """True if the text contains a letter outside the Latin/Turkish alphabet (e.g. a drift into Chinese)."""
-    return any(ch.isalpha() and not _LATIN_TR.fullmatch(ch) for ch in text)
+    """True if the text contains a non-Latin letter (e.g. a drift into Chinese). Latin letters with any
+    diacritic pass: corpus titles such as 'Café' or 'São Paulo' are legitimate."""
+    return any(ch.isalpha() and not unicodedata.name(ch, "").startswith("LATIN") for ch in text)
