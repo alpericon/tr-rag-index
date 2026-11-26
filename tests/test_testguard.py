@@ -1,5 +1,6 @@
 """One-shot test-set guard (PLAN-M5 T1)."""
 import json
+import subprocess
 
 import pytest
 
@@ -7,14 +8,19 @@ from trrag.eval.testguard import TestGuardError, assert_not_complete, assert_tes
 
 
 class FakeGit:
-    def __init__(self, head="abc123", dirty=()):
-        self.head, self.dirty = head, list(dirty)
+    def __init__(self, head="abc123", dirty=(), untracked=(), tag="abc123"):
+        self.head, self.dirty, self.untracked, self.tag = head, list(dirty), list(untracked), tag
 
     def __call__(self, *args):
         if args[:2] == ("rev-parse", "HEAD"):
             return self.head + "\n"
+        if args[:2] == ("rev-parse", "m5-prereg^{commit}"):
+            if self.tag is None:
+                raise subprocess.CalledProcessError(128, ["git", *args])
+            return self.tag + "\n"
         if args[0] == "status":
-            return "".join(f" M {p}\n" for p in self.dirty)
+            assert "--untracked-files=normal" in args
+            return "".join(f" M {p}\n" for p in self.dirty) + "".join(f"?? {p}\n" for p in self.untracked)
         raise AssertionError(args)
 
 
@@ -39,6 +45,38 @@ def test_refuses_a_dirty_tree_but_ignores_m5_results(paths):
     info = open_test_run(record, plan, env={"TRRAG_TEST_RUN": "1"},
                          git=FakeGit(dirty=["results/m5/rq2/a.jsonl"]))
     assert info["commit"] == "abc123"
+
+
+def test_refuses_untracked_files_outside_the_allowed_results(paths):
+    record, plan = paths
+    env = {"TRRAG_TEST_RUN": "1"}
+    with pytest.raises(TestGuardError, match="uncommitted"):
+        open_test_run(record, plan, env=env, git=FakeGit(untracked=["scripts/sitecustomize.py"]))
+    open_test_run(record, plan, env=env,
+                  git=FakeGit(untracked=["results/m5/", "results/m5_test_d1.md", "results/m5_phase2.md"]))
+
+
+def test_first_open_must_be_the_frozen_tag(paths):
+    record, plan = paths
+    env = {"TRRAG_TEST_RUN": "1"}
+    with pytest.raises(TestGuardError, match="m5-prereg"):
+        open_test_run(record, plan, env=env, git=FakeGit(tag=None))
+    with pytest.raises(TestGuardError, match="m5-prereg"):
+        open_test_run(record, plan, env=env, git=FakeGit(tag="other"))
+    assert not record.exists()
+
+
+def test_inputs_are_hashed_on_first_open_and_rechecked(paths, tmp_path):
+    record, plan = paths
+    env = {"TRRAG_TEST_RUN": "1"}
+    ctx = tmp_path / "contexts_full.jsonl"
+    ctx.write_text("a\n", encoding="utf-8")
+    open_test_run(record, plan, env=env, git=FakeGit(), inputs=[ctx])
+    assert len(json.loads(record.read_text(encoding="utf-8"))["inputs"][str(ctx)]) == 64
+    open_test_run(record, plan, env=env, git=FakeGit(), inputs=[ctx])
+    ctx.write_text("b\n", encoding="utf-8")
+    with pytest.raises(TestGuardError, match="contexts_full"):
+        open_test_run(record, plan, env=env, git=FakeGit(), inputs=[ctx])
 
 
 def test_first_open_records_commit_and_plan_hash(paths):
