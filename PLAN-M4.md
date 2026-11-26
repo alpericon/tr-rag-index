@@ -224,3 +224,14 @@ Kod bir gün; bağlam üretimi 1–4 saat (kapı belirler); diğer koşular ~1 s
   Böylece late-e5 ile e5 karşılaştırmasında pooling kodunun etkisi ayrılabiliyor. Ek koşu, aday değil.
 - **`non_turkish` kontrolü düzeltildi.** İlk sürüm "é", "ã" gibi Latin harflerini de yabancı sayıyordu (smoke
   testinde 792 sahte bağlamın 14'ü). Artık yalnızca Latin olmayan alfabeler sayılıyor.
+- **Smoke testindeki sahte bağlam** "Bu parça '<başlık>' başlıklı belgeden." cümlesi; planda "chunk'ın ilk
+  cümlesi" yazıyordu. Yalnızca smoke testini etkiler.
+- **bge-m3 late vektörleri naive vektörlerden epey uzak** (T4 smoke: cos medyan 0.65, en düşük 0.41; e5'te 0.93
+  ve 0.72). Review, gerçek XLM-R tokenizer'ı ile offset ve pooling'i doğruladı; hizalama hatası yok. Muhtemel
+  sebep, 8k token bağlamın, mean pooling için eğitilmemiş bge-m3 token vektörlerine baskın gelmesi. Bu bir
+  hata sayılmadı, koşu sürdürüldü; sonuç rq4-late'te ölçülüyor.
+- **T5 review (APPROVE WITH FIXES) düzeltmeleri:** üretilen bağlamlar prompt dosyasının sha256'sına ve modele
+  bağlandı, farklıysa devam etme ya da okuma reddediliyor; meta, yarıda kalıp sürdürülen koşuların toplamını
+  tutuyor; `contexts.json` prompt şablonu hash'ini ve T1 `cache_key`'i kaydediyor (M1). Rapor, sonuçların tek
+  bir korpustan geldiğini kontrol ediyor (L1). Late imzasına kod sürümü eklendi (L2). Smoke çıktısı
+  `results/m4`'e yönlendirilemiyor (L5). Maliyet kapısı kuralı `decide_corpus` olarak test edildi (L6).

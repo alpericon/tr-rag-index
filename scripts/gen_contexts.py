@@ -4,7 +4,8 @@
 
 PROMPTS.jsonl: {"id", "doc_id", "prompt"} per chunk, grouped by document (written by run_m4.py export-prompts).
 OUT.jsonl: {"id", "context", "finish_reason", "n_tokens"} per chunk; a rerun skips ids already written.
-OUT.meta.json: model, revision, versions, settings, seconds, generated tokens, chunks/s (of this invocation).
+OUT.meta.json: the fingerprint (prompts sha256, model, revision, settings) a resume must match, one entry per
+run, and totals (chunks, generation seconds, tokens, chunks/s) over all runs.
 """
 import argparse
 import json
@@ -43,12 +44,24 @@ def main():
     import vllm
     from vllm import LLM, SamplingParams
 
+    import hashlib
+
     rows = [json.loads(x) for x in a.prompts.read_text(encoding="utf-8").splitlines()]
+    # Fingerprint of what produces the contexts: a resumed run must match it exactly (M4 T5 review M1).
+    fingerprint = {"prompts_sha256": hashlib.sha256(a.prompts.read_bytes()).hexdigest(), "model": a.model,
+                   "revision": MODELS[a.model], "max_new_tokens": MAX_NEW_TOKENS, "temperature": 0.0}
+    meta_path = a.out.with_name(a.out.name + ".meta.json")
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else None
     done = set()
     if a.out.exists():
         done = {json.loads(x)["id"] for x in a.out.read_text(encoding="utf-8").splitlines() if x.strip()}
+    if done and (meta is None or meta["fingerprint"] != fingerprint):
+        raise SystemExit(f"{a.out} was generated with other prompts or another model; refusing to mix them")
+    if meta is None or not done:
+        meta = {"fingerprint": fingerprint, "runs": []}
     todo = [r for r in rows if r["id"] not in done]
     print(f"{len(rows):,} prompts, {len(done):,} already done, {len(todo):,} to generate", flush=True)
+    meta_path.write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
 
     t_load = time.time()
     source = {"model": a.model_path} if a.model_path else {"model": a.model, "revision": MODELS[a.model]}
@@ -56,7 +69,7 @@ def main():
               gpu_memory_utilization=a.gpu_memory_utilization, seed=0)
     load_s = time.time() - t_load
     params = SamplingParams(temperature=0.0, max_tokens=MAX_NEW_TOKENS)
-    chat_kwargs = {"enable_thinking": False}  # no-op for Instruct-2507, needed for the hybrid Qwen3-4B
+    chat_kwargs = {"enable_thinking": False}  # needed for the hybrid Qwen3-4B, a no-op for Instruct-2507
     t0, n_tok, n_len = time.time(), 0, 0
     with a.out.open("a", encoding="utf-8", newline="\n") as f:
         for b in range(0, len(todo), a.block):
@@ -73,18 +86,17 @@ def main():
             el = time.time() - t0
             print(f"  {b + len(block):,}/{len(todo):,}  {(b + len(block)) / el:.1f} chunks/s  {n_tok / el:.0f} tok/s",
                   flush=True)
-    seconds = time.time() - t0
-    meta = {
-        "model": a.model, "revision": MODELS[a.model], "model_path": a.model_path, "vllm": vllm.__version__, "torch": torch.__version__,
-        "max_new_tokens": MAX_NEW_TOKENS, "max_model_len": MAX_MODEL_LEN, "temperature": 0.0,
-        "prefix_caching": True, "gpu_memory_utilization": a.gpu_memory_utilization,
-        "n_generated": len(todo), "load_seconds": round(load_s, 1), "seconds": round(seconds, 1),
+    meta["runs"].append({
+        "model_path": a.model_path, "vllm": vllm.__version__, "torch": torch.__version__,
+        "max_model_len": MAX_MODEL_LEN, "prefix_caching": True, "gpu_memory_utilization": a.gpu_memory_utilization,
+        "n_generated": len(todo), "load_seconds": round(load_s, 1), "seconds": round(time.time() - t0, 1),
         "generated_tokens": n_tok, "finish_length": n_len,
-        "chunks_per_second": round(len(todo) / max(seconds, 1e-9), 2),
-    }
-    a.out.with_name(a.out.name + ".meta.json").write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
+    })
+    runs = meta["runs"]  # totals over every resumed run (generation time only, model load excluded)
+    meta |= {k: sum(r[k] for r in runs) for k in ("n_generated", "seconds", "generated_tokens", "finish_length")}
+    meta["chunks_per_second"] = round(meta["n_generated"] / max(meta["seconds"], 1e-9), 2)
+    meta_path.write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(meta))
-
 
 if __name__ == "__main__":
     main()

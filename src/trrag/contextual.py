@@ -20,6 +20,18 @@ PROMPT_TEMPLATE = (
     "bir bağlam yaz. Yalnızca bağlamı yaz, başka bir şey yazma."
 )
 WINDOW_TOKENS = 7680  # documents longer than this (in Qwen3 tokens) are shown as a window around the chunk
+FULL_MAX_HOURS, SUB_MAX_HOURS = 4.0, 12.0  # PLAN-M4 "Maliyet kapısı"
+
+
+def decide_corpus(hours_full: float, hours_sub: float) -> str:
+    """Cost-gate rule: the whole D1 corpus if it fits 4 h, else the 1000-doc sub-corpus if it fits 12 h, else stop."""
+    if hours_full <= FULL_MAX_HOURS:
+        return "full"
+    return "sub" if hours_sub <= SUB_MAX_HOURS else "stop"
+
+
+def prompt_template_hash() -> str:
+    return hashlib.sha256(PROMPT_TEMPLATE.encode("utf-8")).hexdigest()
 
 
 def doc_window(text: str, offsets: Sequence[tuple[int, int]], span: Span, max_tokens: int) -> tuple[int, int]:

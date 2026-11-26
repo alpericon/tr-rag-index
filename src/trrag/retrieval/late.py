@@ -86,9 +86,10 @@ class LateChunkingEncoder:
                                                dtype=getattr(torch, cfg["dtype"])).to(device).eval()
         self.signature = {"revision": cfg["revision"], "dtype": cfg["dtype"], "late": late,
                           "pooling": "span-mean", "query_pooling": "mean", "window": self.max_tokens,
-                          "prefixes": [cfg.get("query_prefix", ""), cfg.get("doc_prefix", "")]}
+                          "prefixes": [cfg.get("query_prefix", ""), cfg.get("doc_prefix", "")],
+                          "code": 1}  # bump when pool_spans / late_chunk_doc change (M4 T5 review L2)
         self.bound = None
-        self.oversize = 0
+        self.oversize = None  # known only when documents were encoded, not on a vector-cache hit
 
     def describe(self) -> dict:
         p = next(self.model.parameters())

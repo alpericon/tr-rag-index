@@ -24,7 +24,17 @@ from pathlib import Path
 
 import run_m2 as m2
 
-from trrag.contextual import WINDOW_TOKENS, build_prompt, contextual_texts, doc_window, non_turkish
+from trrag.contextual import (
+    PROMPT_TEMPLATE,
+    WINDOW_TOKENS,
+    build_prompt,
+    cache_key,
+    contextual_texts,
+    decide_corpus,
+    doc_window,
+    non_turkish,
+    prompt_template_hash,
+)
 from trrag.eval.run import evaluate, summarize
 from trrag.eval.tokens import qwen_token_offsets
 from trrag.experiment import parse_hybrid, pick_best
@@ -39,7 +49,6 @@ CACHE = m2.CACHE / "m4"
 SEED = m2.SEED
 ALIAS = {"e5": "intfloat/multilingual-e5-large", "bge-m3": "BAAI/bge-m3"}
 GATE_DOCS, SUB_DOCS = 50, 1000
-FULL_MAX_H, SUB_MAX_H = 4.0, 12.0  # PLAN-M4 "Maliyet kapısı"
 CTX_RUNS = ["bm25-lemma", "ctx-bm25-lemma", "e5", "ctx-e5", "hybrid:bm25-lemma+e5", "hybrid:ctx-bm25-lemma+ctx-e5"]
 LATE_RUNS = ["e5", "naive-mean-e5", "late-e5", "bge-m3", "naive-mean-bge-m3", "late-bge-m3"]
 
@@ -124,6 +133,7 @@ def load_contexts(c):
     if FAKE:
         return [f"Bu parça '{c['docs'][s.doc_id].title}' başlıklı belgeden." for s in c["spans"]]
     path = CACHE / f"contexts_{c['mode']}.jsonl"
+    check_fingerprint(c["mode"])
     rows = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         r = json.loads(line)
@@ -131,15 +141,31 @@ def load_contexts(c):
     return [rows[span_id(s)]["context"] if span_id(s) in rows else None for s in c["spans"]]
 
 
+def check_fingerprint(mode):
+    """The contexts must come from the prompts file as it is now (M4 T5 review M1); returns the generation meta."""
+    prompts = CACHE / f"prompts_{mode}.jsonl"
+    meta = json.loads((CACHE / f"contexts_{mode}.jsonl.meta.json").read_text(encoding="utf-8"))
+    if meta["fingerprint"]["prompts_sha256"] != hashlib.sha256(prompts.read_bytes()).hexdigest():
+        raise SystemExit(f"contexts_{mode}.jsonl was generated from other prompts than {prompts.name}")
+    return meta
+
+
 def context_stats(c, contexts):
     """Written next to the runs: what was generated, its health and 20 seeded samples (PLAN-M4 "Kayıt")."""
     path = CACHE / f"contexts_{c['mode']}.jsonl"
     rows = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()] if not FAKE else []
-    meta_path = path.with_name(path.name + ".meta.json")
+    meta = None if FAKE else check_fingerprint(c["mode"])
+    key = None
+    if meta:  # model, revision, template, settings, spans and texts of the contexts in use
+        f = meta["fingerprint"]
+        key = cache_key(f["model"], f["revision"], PROMPT_TEMPLATE, {"window_tokens": WINDOW_TOKENS,
+                        "max_new_tokens": f["max_new_tokens"]}, c["spans"], c["texts"])
     stats = {
         "file": str(path.relative_to(ROOT)) if not FAKE else "fake",
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest() if not FAKE else None,
-        "generation": json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else None,
+        "generation": meta,
+        "prompt_template_sha256": prompt_template_hash(),
+        "cache_key": key,
         "n": len(contexts),
         "finish_length": sum(r["finish_reason"] == "length" for r in rows),
         "empty": sum(not x.strip() for x in contexts),
@@ -160,7 +186,7 @@ def context_stats(c, contexts):
 
 
 def cost():
-    meta = json.loads((CACHE / "contexts_gate.jsonl.meta.json").read_text(encoding="utf-8"))
+    meta = check_fingerprint("gate")
     all_docs, by_doc, dev = m2.load_dev()
     chunking = selection()["rq1_chunking"]
     offsets = m2.doc_offsets(all_docs)
@@ -172,8 +198,8 @@ def cost():
         raise SystemExit(f"gate generated {meta['n_generated']} contexts, expected {n['gate']}")
     rate = meta["chunks_per_second"]
     hours = {m: round(n[m] / rate / 3600, 2) for m in ("full", "sub")}
-    corpus = "full" if hours["full"] <= FULL_MAX_H else "sub" if hours["sub"] <= SUB_MAX_H else "stop"
-    out = {"chunks": n, "chunks_per_second": rate, "estimated_hours": hours, "rule_hours": [FULL_MAX_H, SUB_MAX_H],
+    corpus = decide_corpus(hours["full"], hours["sub"])
+    out = {"chunks": n, "chunks_per_second": rate, "estimated_hours": hours, "rule": "full <= 4 h, sub <= 12 h",
            "corpus": corpus, "generation": meta}
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "cost_gate.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
@@ -328,7 +354,10 @@ def report():
     c = selection()["rq1_chunking"]
     late = best_late(s_late, c)
     names, _ = pipeline_configs(late)
-    mode = next(iter(s_pipe.values()))["meta"]["corpus"]
+    corpora = {(x["meta"]["corpus"], x["meta"]["n_chunks"]) for s in (s_ctx, s_late, s_pipe) for x in s.values()}
+    if len(corpora) != 1:
+        raise SystemExit(f"rq4 results come from different corpora: {sorted(corpora)}")  # M4 T5 review L1
+    mode = corpora.pop()[0]
     gate = json.loads((OUT / "cost_gate.json").read_text(encoding="utf-8")) if (OUT / "cost_gate.json").exists() else {}
     ctx_stats = json.loads((OUT / "contexts.json").read_text(encoding="utf-8"))
     lines = m2.header("rq4", f"contextual retrieval and late chunking on `{c}`", s_pipe,
@@ -376,6 +405,8 @@ def report():
 
 
 def main():
+    if SMOKE and OUT.resolve() == (ROOT / "results" / "m4").resolve():
+        raise SystemExit("TRRAG_M4_OUT must not point at results/m4")  # M4 T5 review L5
     if FAKE and not SMOKE:
         raise SystemExit("TRRAG_FAKE_CONTEXT=1 requires TRRAG_M4_OUT: fake contexts must never reach results/m4")
     ap = argparse.ArgumentParser()
