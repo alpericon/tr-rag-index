@@ -119,3 +119,34 @@ def cohen_kappa(a: Sequence[bool], b: Sequence[bool]) -> float:
     pa, pb = sum(a) / n, sum(b) / n
     pe = pa * pb + (1 - pa) * (1 - pb)
     return 1.0 if pe == 1 else (po - pe) / (1 - pe)
+
+
+def phase2_records(qinfo: Mapping[str, dict], answers: Mapping[str, str], verdicts: Mapping[str, str]) -> list[dict]:
+    """One record per question of one pipeline. An unparsable judge verdict counts as wrong and is flagged
+    (PLAN-M5 T4, fixed before the test run). `contains` is None for questions not eligible (design §4)."""
+    out = []
+    for qid in sorted(qinfo):
+        info, ans = qinfo[qid], answers[qid]
+        v = parse_judge(verdicts[qid])
+        out.append({
+            "qid": qid, "category": info["category"], "judge": int(bool(v)), "unparsable": v is None,
+            "contains": int(contains_answer(ans, info["reference"])) if info["eligible"] else None,
+            "f1": token_f1(ans, info["reference"]), "not_found": NOT_FOUND.lower() in tr_lower(ans),
+        })
+    return out
+
+
+def phase2_summary(records: Sequence[dict]) -> dict:
+    def block(rs):
+        el = [r["contains"] for r in rs if r["contains"] is not None]
+        return {"n": len(rs), "judge": round(100 * sum(r["judge"] for r in rs) / len(rs), 2),
+                "unparsable": sum(r["unparsable"] for r in rs),
+                "contains": round(100 * sum(el) / len(el), 2) if el else None, "n_eligible": len(el),
+                "f1": round(100 * sum(r["f1"] for r in rs) / len(rs), 2),
+                "not_found": round(100 * sum(r["not_found"] for r in rs) / len(rs), 2)}
+    out = {"ALL": block(records)}
+    for cat in CATEGORIES:
+        rs = [r for r in records if r["category"] == cat]
+        if rs:
+            out[cat] = block(rs)
+    return out
