@@ -85,5 +85,6 @@ def test_cache_key_changes_with_every_input():
 
 def test_non_turkish_flags_foreign_scripts_only():
     assert not non_turkish("Bu parça, Ankara'nın 1923'te başkent oluşunu anlatır (İç Anadolu; ğüşıöç ÂÎÛ).")
+    assert not non_turkish("Café Müller, São Paulo ve Ñandú")  # Latin titles in the corpus (M4 smoke)
     assert non_turkish("Bu parça 安卡拉 hakkında.")
     assert non_turkish("Это Анкара")
