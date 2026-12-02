@@ -246,3 +246,17 @@ def test_context_hours_and_label_totals(res):
 def test_every_scalar_names_a_real_row(res):
     for key, spec in R.SCALARS.items():
         assert R.resolve(res, spec), key
+
+
+def test_primary_counts(res):
+    assert R.resolve(res, ("meta", "n_primary")) == "seven"
+    assert R.resolve(res, ("meta", "n_primary_recommended")) == "three"
+
+
+@pytest.mark.parametrize("key, value", [
+    ("rq4.late_bge", "-45.15"), ("rq4.c2", "+0.45"), ("rq4.c3", "+0.49"), ("random_doc.hit", "53.89"),
+    ("rq4.late_e5", "+2.85"), ("rq4.late_e5.answer", "-12.08"), ("rq3.hybrid", "-2.98"), ("rq1.bge.f512", "-15.14"),
+    ("rq4.late_bge.naive", "-40.13"), ("rq4.naive_bge", "-5.02"), ("rq4.ctx_hybrid.label", "recommended"),
+])
+def test_sensitive_scalars_point_at_the_intended_rows(res, key, value):
+    assert R.resolve(res, R.SCALARS[key]) == value
