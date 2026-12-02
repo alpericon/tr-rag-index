@@ -237,7 +237,7 @@ def test_phase2_paired_values(res):
 
 def test_context_hours_and_label_totals(res):
     ctx = json.loads((ROOT / "results" / "m5" / "contexts.json").read_text(encoding="utf-8"))
-    assert R.resolve(res, ("meta", "ctx_hours")) == f"{ctx['seconds'] / 3600:.1f}" == "3.7"
+    assert R.resolve(res, ("meta", "ctx_hours")) == f"{ctx['generation']['seconds'] / 3600:.1f}" == "3.7"
     assert R.resolve(res, ("meta", "n_contexts")) == f"{ctx['n']:,}"
     assert R.resolve(res, ("meta", "labels_human_pct")) == "63.0"
     assert R.resolve(res, ("meta", "labels_judge_pct")) == "58.0"

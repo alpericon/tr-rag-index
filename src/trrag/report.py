@@ -24,9 +24,86 @@ PRIMARY_NAME = {"rq1-bm25-raw": "RQ1 chunking (BM25)", "rq1-bge-m3": "RQ1 chunki
                 "rq4-components": "RQ4 contextual BM25"}
 
 # Scalars the report text cites, by key: ("paired", family, metric, candidate, reference, field),
-# ("run", rq, chunking, run name, category, field), ("phase2", pipeline, judge|fact|interp) or ("meta", name).
+# ("run", rq, chunking, run name, category, field), ("phase2", pipeline, judge|fact|interp),
+# ("phase2_paired", table slug, candidate, reference, field) or ("meta", name).
 # Candidates and references are spelled as in the M5 report tables.
-SCALARS: dict[str, tuple] = {}
+_RR = "+rerank:BAAI/bge-reranker-v2-m3"
+
+
+def _rq1(ret, c, field="diff"):
+    return ("paired", f"rq1-{ret}", "answer_in_context", f"{c} / {ret}", f"ragturk / {ret}", field)
+
+
+def _p(fam, cand, ref, metric="hit", field="diff"):
+    return ("paired", fam, metric, cand, ref, field)
+
+
+def _rq5(reranker, metric="hit"):
+    return _p("rq5", E5 + "+rerank:" + reranker, E5, metric)
+
+
+def _rq4(cand, metric="hit", field="diff"):
+    return _p("rq4-pipeline", cand, "hybrid:bm25-lemma+e5" + _RR, metric, field)
+
+
+SCALARS: dict[str, tuple] = {
+    **{f"meta.{k}": ("meta", k) for k in (
+        "n_test", "n_answer", "n_docs", "n_chunks", "n_phase2", "agreement", "kappa", "n_labels", "overlap_median",
+        "ctx_hours", "n_contexts", "labels_human_pct", "labels_judge_pct")},
+    "rq1.bm25.struct": _rq1("bm25-raw", "struct-256"),
+    "rq1.bge.struct": _rq1("bge-m3", "struct-256"),
+    "rq1.bm25.o64": _rq1("bm25-raw", "fixed-256-o64"),
+    "rq1.bm25.o64.p": _rq1("bm25-raw", "fixed-256-o64", "p_holm"),
+    "rq1.bm25.f1024": _rq1("bm25-raw", "fixed-1024"),
+    "rq1.bge.f1024": _rq1("bge-m3", "fixed-1024"),
+    "rq1.bge.f512": _rq1("bge-m3", "fixed-512"),
+    "rq1.f1024.answer512": ("run", "rq1", "fixed-1024", "bm25-raw", "ALL", "answer_in_context"),
+    "rq1.f1024.answer1024": ("run", "rq1", "fixed-1024", "bm25-raw", "ALL", "answer@1024"),
+    "random_doc.hit": ("run", "rq2", S256, "random-doc", "ALL", "hit"),
+    "rq2.lemma": _p("rq2", "bm25-lemma", "bm25-raw"),
+    "rq2.stem": _p("rq2", "bm25-stem", "bm25-raw"),
+    "rq2.hybrid.raw": _p("rq2", "hybrid:bm25-raw+bge-m3", "bm25-raw"),
+    "rq2.hybrid.lemma": _p("rq2", "hybrid:bm25-lemma+bge-m3", "bm25-raw"),
+    "rq3.e5": _p("rq3", E5, "bge-m3"),
+    "rq3.qwen": _p("rq3", "Qwen/Qwen3-Embedding-0.6B", "bge-m3"),
+    "rq3.mursit": _p("rq3", "newmindai/Mursit-Large-TR-Retrieval", "bge-m3"),
+    "rq3.trmteb": _p("rq3", "trmteb/turkish-embedding-model", "bge-m3"),
+    "rq3.hybrid": _p("rq3-hybrid", f"hybrid:bm25-lemma+{E5}", E5),
+    "rq5.bge": _rq5(BGE_RR),
+    "rq5.bge.answer": _rq5(BGE_RR, "answer_in_context"),
+    "rq5.qwen": _rq5("Qwen/Qwen3-Reranker-0.6B"),
+    "rq5.seroe_bge": _rq5("seroe/bge-reranker-v2-m3-turkish-triplet"),
+    "rq5.minilm": _rq5("cross-encoder/ms-marco-MiniLM-L12-v2"),
+    "rq5.seroe_qwen": _rq5("seroe/Qwen3-Reranker-0.6B-turkish-triplet"),
+    "rq4.ctx_bm25": _p("rq4-components", "ctx-bm25-lemma", "bm25-lemma"),
+    "rq4.ctx_bm25.answer": _p("rq4-components", "ctx-bm25-lemma", "bm25-lemma", "answer_in_context"),
+    "rq4.ctx_e5": _p("rq4-components", "ctx-e5", "e5"),
+    "rq4.ctx_e5.answer": _p("rq4-components", "ctx-e5", "e5", "answer_in_context"),
+    "rq4.ctx_hybrid": _p("rq4-components", "hybrid:ctx-bm25-lemma+ctx-e5", "hybrid:bm25-lemma+e5"),
+    "rq4.late_e5": _p("rq4-components", "late-e5", "e5"),
+    "rq4.late_e5.answer": _p("rq4-components", "late-e5", "e5", "answer_in_context"),
+    "rq4.late_bge": _p("rq4-components", "late-bge-m3", "bge-m3"),
+    "rq4.c1": _rq4("hybrid:ctx-bm25-lemma+ctx-e5" + _RR),
+    "rq4.c2": _rq4("hybrid:bm25-lemma+late-e5" + _RR),
+    "rq4.c3": _rq4("hybrid:ctx-bm25-lemma+late-e5" + _RR),
+    "rq4.rerank_ctx": _rq4(RERANK_CTX),
+    "rq4.rerank_ctx.p": _rq4(RERANK_CTX, field="p_holm"),
+    "c0.hit": ("run", "rq4-pipeline", S256, C0, "ALL", "hit"),
+    "c0.answer": ("run", "rq4-pipeline", S256, C0, "ALL", "answer_in_context"),
+    "c0.hit_fact": ("run", "rq4-pipeline", S256, C0, "FACTUAL", "hit"),
+    "c0.hit_interp": ("run", "rq4-pipeline", S256, C0, "INTERPRETATION", "hit"),
+    "c1.hit": ("run", "rq4-pipeline", S256, C1, "ALL", "hit"),
+    "c1.answer": ("run", "rq4-pipeline", S256, C1, "ALL", "answer_in_context"),
+    "rerank_ctx.hit": ("run", "rq4-pipeline", S256, RERANK_CTX, "ALL", "hit"),
+    **{f"p2.{p}": ("phase2", p, "judge") for p in ("B0", "P1", "P2", "P3")},
+    "p2.B0.interp": ("phase2", "B0", "interp"),
+    "p2.P3.interp": ("phase2", "P3", "interp"),
+    "p2.P1.diff": ("phase2_paired", "p1-p3-vs-b0", "P1", "B0", "diff"),
+    "p2.P1.p": ("phase2_paired", "p1-p3-vs-b0", "P1", "B0", "p_holm"),
+    "p2.P2.diff": ("phase2_paired", "p1-p3-vs-b0", "P2", "B0", "diff"),
+    "p2.P3.diff": ("phase2_paired", "p1-p3-vs-b0", "P3", "B0", "diff"),
+    "p2.P3_P2.diff": ("phase2_paired", "p3-vs-p2", "P3", "P2", "diff"),
+}
 
 
 # ---------------------------------------------------------------- formatting
@@ -185,8 +262,10 @@ def load(root: Path) -> dict:
         raise ValueError(f"struct-256 runs disagree on the chunk count: {sorted(n_chunks)}")
     meta = {"n_test": int(m[1]), "n_answer": int(m[2]), "n_docs": int(m[3].replace(",", "")),
             "n_chunks": n_chunks.pop()}
+    ctx = json.loads((root / "results" / "m5" / "contexts.json").read_text(encoding="utf-8"))
     return {"paired": paired_tables(test_md), "summaries": summaries, "phase2": _phase2(phase2_md),
-            "overlap": _overlap(test_md), "meta": meta}
+            "overlap": _overlap(test_md), "meta": meta,
+            "contexts": {"seconds": ctx["generation"]["seconds"], "n": ctx["n"]}}
 
 
 # ---------------------------------------------------------------- values
@@ -212,7 +291,12 @@ def _meta(res: dict, name: str) -> str:
     p2 = res["phase2"]
     known = {**{k: f"{v:,}" for k, v in res["meta"].items()}, "agreement": f"{p2['agreement']:.1f}",
              "kappa": f"{p2['kappa']:.3f}", "n_labels": str(p2["n_labels"]), "n_phase2": str(p2["n_questions"]),
-             "overlap_median": f"{res['overlap']['median']:.3f}"}
+             "overlap_median": f"{res['overlap']['median']:.3f}",
+             "ctx_hours": f"{res['contexts']['seconds'] / 3600:.1f}", "n_contexts": f"{res['contexts']['n']:,}"}
+    rows = p2["labels"]
+    n = sum(int(r["n"]) for r in rows)
+    for who in ("human", "judge"):  # overall correct rate of the hand-labelled answers, weighted by n
+        known[f"labels_{who}_pct"] = f"{sum(float(r[f'{who}-correct %']) * int(r['n']) for r in rows) / n:.1f}"
     return known[name]
 
 
@@ -227,6 +311,12 @@ def resolve(res: dict, spec: tuple) -> str:
     if kind == "phase2":
         p, col = args
         return f"{float(res['phase2']['pipelines'][p][{'judge': 'judge', 'fact': 'judge FACT', 'interp': 'judge INTERP'}[col]]):.1f}"
+    if kind == "phase2_paired":
+        slug, cand, ref, field = args
+        rows = [r for r in res["phase2"]["paired"][slug] if (r["candidate"], r["reference"]) == (cand, ref)]
+        if len(rows) != 1:
+            raise KeyError(f"Phase 2 {slug}: {cand} vs {ref} matches {len(rows)} rows")
+        return _field(rows[0], field)
     if kind == "meta":
         return _meta(res, *args)
     raise ValueError(f"unknown value kind {kind!r}")

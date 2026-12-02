@@ -117,3 +117,7 @@ Kod (T1–T3) ~3–4 saat; metin (T4–T5) ~3 saat; review ve düzeltmeler ~1–
   özetini ve elle etiket uyumunu ham dosyalardan yeniden hesaplayıp okunanla karşılaştırır.
   Leksikal örtüşme yarıları ise kopyalanır, yeniden hesaplanmaz: hesap test sorularının metnini ister, o da test
   korumasından (`TRRAG_TEST_RUN`) geçer ve M6 onu çalıştırmaz.
+- **T4, "elle sayı yok" kuralının kapsamı.** Sonuç sayılarının hepsi yer tutucu. Tasarım sabitleri (karar eşiği
+  +2 puan ve p < 0,05, %20/%80 ayırım, 512 token bütçe, 8 GB GPU, 4B modeller, tarih) metinde elle yazılı; bunlar
+  sonuç dosyalarından gelmiyor. Judge ayrıştırıcısının yanlış saydığı "kısmen doğru" çıktılarının sayısı sonuç
+  dosyalarında olmadığı için rapora sayı olarak girmedi, PLAN-M5'e link verildi.
