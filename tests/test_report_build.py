@@ -52,3 +52,11 @@ def test_committed_report_and_readme_are_current(res):
     """The M6 criterion: every number in the report and README equals the one regenerated from results/."""
     stale = build_report.check(ROOT, res)
     assert stale == {}, "run: python scripts/build_report.py\n" + "\n".join(stale.values())
+
+
+def test_run_files_sort_the_same_on_every_platform(tmp_path):
+    """Windows paths compare case-insensitively; the report order must not depend on that."""
+    for name in ("struct-256__bge-m3", "struct-256__Qwen__x"):
+        (tmp_path / f"{name}.summary.json").write_text("{}", encoding="utf-8")
+    assert [p.name for p in R.summary_files(tmp_path)] == ["struct-256__Qwen__x.summary.json",
+                                                         "struct-256__bge-m3.summary.json"]
