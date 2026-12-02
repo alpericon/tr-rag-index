@@ -1,0 +1,165 @@
+"""M6 report values (PLAN-M6 T1): rendering, formatting, parsing, and agreement with the committed M5 results."""
+import json
+from pathlib import Path
+
+import pytest
+
+from trrag import report as R
+from trrag.answer import cohen_kappa, parse_judge, phase2_records, phase2_summary, read_labels
+from trrag.m5 import FAMILIES, PRIMARY, RERANK_CTX, family_rows
+
+ROOT = Path(__file__).resolve().parents[1]
+C0 = "hybrid:bm25-lemma+e5+rerank:BAAI/bge-reranker-v2-m3"
+
+
+def test_render_fills_placeholders():
+    assert R.render("a {{x}} b {{ y }} {{x}}", {"x": "1", "y": "2"}) == "a 1 b 2 1"
+
+
+def test_render_refuses_a_missing_key():
+    with pytest.raises(KeyError, match="z"):
+        R.render("{{z}}", {})
+
+
+def test_render_refuses_an_unused_key():
+    with pytest.raises(KeyError, match="never used.*y"):
+        R.render("{{x}}", {"x": "1", "y": "2"})
+
+
+def test_number_formats():
+    assert R.signed(4.371) == "+4.37"
+    assert R.signed(-0.111) == "-0.11"
+    assert R.ci((3.36, 5.4)) == "[+3.36, +5.40]"
+    assert R.pval(0.0) == "<0.0001"
+    assert R.pval(0.1115) == "0.1115"
+
+
+def test_short_names():
+    assert R.short("intfloat/multilingual-e5-large+rerank:BAAI/bge-reranker-v2-m3") == "e5 → bge-reranker-v2-m3"
+    assert R.short("hybrid:bm25-lemma+e5") == "hybrid(bm25-lemma, e5)"
+    assert R.short(RERANK_CTX) == "hybrid(ctx-bm25-lemma, ctx-e5) → bge-reranker-v2-m3 (reads the context)"
+    assert R.short("struct-256 / bm25-raw") == "struct-256 / bm25-raw"
+
+
+SMALL_MD = """# T
+
+### rq2: paired hit@512 (Holm within this table)
+
+| Candidate | Reference | n | wins | losses | Δ (points) | 95% CI | p | p (Holm) | Decision |
+|---|---|---|---|---|---|---|---|---|---|
+| bm25-lemma | bm25-raw | 10 | 3 | 1 | +2.00 | [-1.00, +5.00] | 0.6250 | 0.6250 | anlamlı değil |
+
+## Runs
+
+| A | **b** |
+|---|---|
+| x | **1.5** |
+"""
+
+
+def test_paired_tables_parse():
+    rows = R.paired_tables(SMALL_MD)
+    assert list(rows) == [("rq2", "hit")]
+    assert rows[("rq2", "hit")] == [{"candidate": "bm25-lemma", "reference": "bm25-raw", "n": 10, "wins": 3,
+                                     "losses": 1, "diff": 2.0, "ci": (-1.0, 5.0), "p": 0.625, "p_holm": 0.625,
+                                     "label": "anlamlı değil"}]
+
+
+def test_md_sections_strip_bold():
+    assert R.md_sections(SMALL_MD)["Runs"] == [{"A": "x", "b": "1.5"}]
+
+
+def test_paired_md_is_english():
+    table = R.paired_md(R.paired_tables(SMALL_MD)[("rq2", "hit")])
+    assert "not significant" in table and "anlamlı" not in table
+    assert "| bm25-lemma | bm25-raw | 10 | 3 | 1 | +2.00 | [-1.00, +5.00] | 0.6250 | not significant |" in table
+
+
+# ---------------------------------------------------------------- the committed M5 results
+
+
+@pytest.fixture(scope="module")
+def res():
+    return R.load(ROOT)
+
+
+def test_values_agree_with_the_m5_reports(res):
+    assert R.resolve(res, ("paired", "rq2", "hit", "bm25-lemma", "bm25-raw", "diff")) == "+4.37"
+    assert R.resolve(res, ("paired", "rq2", "hit", "bm25-lemma", "bm25-raw", "label")) == "recommended"
+    assert R.resolve(res, ("run", "rq4-pipeline", "struct-256", C0, "ALL", "hit")) == "87.54"
+    assert R.resolve(res, ("phase2", "P3", "judge")) == "57.2"
+    assert R.resolve(res, ("meta", "agreement")) == "87.0"
+    assert R.resolve(res, ("meta", "kappa")) == "0.729"
+    assert R.resolve(res, ("meta", "n_test")) == "4,463"
+
+
+def test_primary_claims(res):
+    rows = R.primary(res)
+    assert len(rows) == 7
+    assert [r["label"] for _, r in rows].count("önerilir") == 3
+
+
+def test_all_values_resolve_to_strings(res):
+    v = R.values(res)
+    assert v and all(isinstance(x, str) and x for x in v.values())
+    assert "table.primary" in v and "table.phase2" in v
+
+
+def test_overlap_rows_follow_the_primary_keys(res):
+    keys = list(dict.fromkeys(k for _, p in PRIMARY for k in p))
+    assert [r["rq"] for r in res["overlap"]["rows"]] == [k[0] for k in keys]
+
+
+def _records(base):
+    out = {}
+    for rq in R.RQ_DIRS:
+        for p in sorted((base / rq).glob("*.summary.json")):
+            meta = json.loads(p.read_text(encoding="utf-8"))["meta"]
+            lines = p.with_name(p.name.replace(".summary.json", ".jsonl")).read_text(encoding="utf-8").splitlines()
+            out[(rq, meta["chunking"], meta["retriever"])] = [json.loads(x) for x in lines]
+    return out
+
+
+def _bootstrap_free(row):
+    return (row["n"], row["wins"], row["losses"], f"{row['diff']:+.2f}", f"{row['p']:.4f}", f"{row['p_holm']:.4f}",
+            row["label"])
+
+
+def test_paired_tables_match_the_records(res):
+    """Every paired column that does not depend on the bootstrap, recomputed from the jsonl records."""
+    records = _records(ROOT / "results" / "m5")
+    for name, fam in FAMILIES.items():
+        for metric in fam["metrics"]:
+            got = family_rows(records, fam, metric, n_boot=1)
+            assert [_bootstrap_free(r) for r in got] == [_bootstrap_free(r) for r in res["paired"][(name, metric)]]
+
+
+def test_phase2_matches_the_raw_files(res):
+    d = ROOT / "results" / "m5" / "phase2"
+    qinfo = json.loads((d / "questions.json").read_text(encoding="utf-8"))
+
+    def gen(name):
+        return {r["id"]: r["context"] for r in map(json.loads, (d / name).read_text(encoding="utf-8").splitlines())}
+
+    answers, verdicts = gen("answers.jsonl"), gen("judge.jsonl")
+    pipes = ["B0", "P1", "P2", "P3"]
+    split = {p: ({k.split("|", 1)[1]: v for k, v in answers.items() if k.startswith(p + "|")},
+                 {k.split("|", 1)[1]: v for k, v in verdicts.items() if k.startswith(p + "|")}) for p in pipes}
+    records = {("phase2", "", p): phase2_records(qinfo, *split[p]) for p in pipes}
+    for p in pipes:
+        s = phase2_summary(records[("phase2", "", p)])
+        assert R.resolve(res, ("phase2", p, "judge")) == f"{s['ALL']['judge']:.1f}"
+        assert R.resolve(res, ("phase2", p, "fact")) == f"{s['FACTUAL']['judge']:.1f}"
+        assert R.resolve(res, ("phase2", p, "interp")) == f"{s['INTERPRETATION']['judge']:.1f}"
+    fams = {"p1-p3-vs-b0": [("P1", "B0"), ("P2", "B0"), ("P3", "B0")], "p3-vs-p2": [("P3", "P2")]}
+    for slug, pairs in fams.items():
+        got = family_rows(records, {"pairs": [(("phase2", "", a), ("phase2", "", b)) for a, b in pairs]}, "judge",
+                          n_boot=1)
+        assert [_bootstrap_free(r) for r in got] == [_bootstrap_free(r) for r in res["phase2"]["paired"][slug]]
+    key = json.loads((d / "label_key.json").read_text(encoding="utf-8"))
+    human = read_labels((d / "labels.csv").read_text(encoding="utf-8-sig"))
+    ids = sorted(human)
+    j = [bool(parse_judge(split[key[i][0]][1][key[i][1]])) for i in ids]
+    h = [human[i] for i in ids]
+    assert R.resolve(res, ("meta", "agreement")) == f"{100 * sum(x == y for x, y in zip(j, h)) / len(ids):.1f}"
+    assert R.resolve(res, ("meta", "kappa")) == f"{cohen_kappa(j, h):.3f}"
