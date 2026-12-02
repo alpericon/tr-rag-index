@@ -21,14 +21,16 @@ On D1, three of the seven pre-registered claims meet that rule:
 - A multilingual cross-encoder reranker (bge-reranker-v2-m3) on top of e5 adds +3.52.
 - Contextual retrieval, where an LLM writes a short context for every chunk, lifts lemmatised BM25 by +8.20.
 
-Three things did not pay off:
+The other claims are not recommendations:
 
-- Structure-aware chunking is no better than the corpus's own chunks.
+- Structure-aware chunking is no better than the corpus's own chunks (not significant).
 - e5 over bge-m3 is significant but below the threshold.
-- Once a reranker is in place, the contextual pipeline (C1) beats the plain one (C0) by only +0.43 points.
+- Once a reranker is in place, the pipeline over contextual indexes (C1) beats the same pipeline over plain indexes
+  (C0) by only +0.43 points (significant, below threshold).
 
-End to end, with a 4B generator, the two recommended pipelines answer 56.2% and 57.2% of 500
-test questions correctly, against 50.6% for a simple baseline.
+End to end, with a 4B generator, C0 and C1 answer 56.2% and 57.2% of 500 test questions
+correctly, against 50.6% for a simple baseline. Both are recommended over that baseline; neither is significantly
+better than the other.
 
 | Question | Candidate | Reference | Metric | Δ (points) | 95% CI | p (Holm) | Decision |
 |---|---|---|---|---|---|---|---|
@@ -53,6 +55,20 @@ passage. The second is usually INTERPRETATION and rests on two or three adjacent
 20/80 into dev and test. Every configuration was chosen on dev ([PLAN-M2](../PLAN-M2.md), [PLAN-M3](../PLAN-M3.md),
 [PLAN-M4](../PLAN-M4.md)), and the test split was read once ([PLAN-M5](../PLAN-M5.md)). Retrieval always searches
 the whole corpus (33,341 chunks for the default `struct-256` chunking).
+
+**Names used in the tables.**
+
+- **Model names** drop their organisation prefix: e5 is `intfloat/multilingual-e5-large`. The exception is `seroe/`,
+  whose two rerankers are Turkish fine-tunes of a base model listed under its own name.
+- `a → b`: a's candidates reranked by b.
+- `hybrid(a, b)`: a and b fused by reciprocal rank fusion (RRF).
+- `bm25-stem` and `bm25-lemma`: BM25 on Snowball stems or on Zeyrek lemmas.
+- `ctx-` prefix: the chunk is indexed with its LLM-written context.
+- `late-` prefix: the vector comes from late chunking.
+- `naive-mean-` prefix: the late-chunking control, the same mean pooling but over the chunk alone.
+- `random-doc`: ranks the gold document's chunks randomly.
+- `random-corpus`: ranks chunks of the whole corpus randomly.
+- `@1024`: the same metric with a 1,024-token budget.
 
 **Gold and metrics.** RAGTurk gives character offsets for the passages a question rests on, so the gold is a set of
 character spans that can be scored against any chunking. Retrieved chunks fill a fixed **budget of 512 tokens**
@@ -86,7 +102,8 @@ raw p-values are in `results/m5_test_d1.md`.
 
 ### RQ1: chunking
 
-Dev selected structure-aware chunking at 256 tokens (`struct-256`, split on section headings). The test compares
+Dev selected structure-aware chunking at 256 tokens (`struct-256`, split on section headings;
+[PLAN-M2](../PLAN-M2.md)). The test compares
 every chunking against RAGTurk's own chunks (`ragturk`) on answer@512, with BM25 and bge-m3 as retrievers.
 
 - `struct-256` is level with the RAGTurk chunks: +0.94 with BM25 and +0.71 with bge-m3,
@@ -94,8 +111,8 @@ every chunking against RAGTurk's own chunks (`ragturk`) on answer@512, with BM25
 - No chunking is significantly better than RAGTurk's. The closest is `fixed-256-o64` with BM25, at +1.88
   (Holm p 0.1115).
 - Large fixed chunks hurt:
-  - `fixed-1024` loses -7.29 points with BM25 and -19.84 with bge-m3.
-  - With bge-m3, `fixed-512` also loses -15.14.
+  - `fixed-1024`: Δ -7.29 points with BM25 and -19.84 with bge-m3.
+  - `fixed-512` with bge-m3: Δ -15.14.
   - The likely cause is that a long chunk pushes the answer past the 512-token budget. With a 1,024-token budget,
     `fixed-1024` with BM25 recovers from 80.94 to 92.08 answer coverage.
 
@@ -162,7 +179,7 @@ every chunking against RAGTurk's own chunks (`ragturk`) on answer@512, with BM25
 
 ### RQ2: Turkish-aware sparse retrieval
 
-Dev selected lemmatised BM25 (Zeyrek). On test:
+Dev selected lemmatised BM25 ([PLAN-M2](../PLAN-M2.md)). On test:
 
 - **Morphology matters.** Lemmatisation adds +4.37 points of hit@512 and stemming adds +2.82; both
   are recommended.
@@ -189,14 +206,14 @@ Dev selected lemmatised BM25 (Zeyrek). On test:
 
 ### RQ3: embedding models
 
-Dev selected `multilingual-e5-large` (e5). Against bge-m3 on test:
+Dev selected `multilingual-e5-large` (e5; [PLAN-M2](../PLAN-M2.md)). Against bge-m3 on test:
 
 - e5 gains +1.23, which is significant but below the threshold.
 - The other models trail bge-m3:
   - Qwen3-Embedding-0.6B: -5.56
   - the two Turkish-specific models: Mursit-Large-TR -9.16 and trmteb -19.18
-- Adding lemmatised BM25 to e5 in a hybrid lowers hit@512 by -2.98 (harmful). A weaker sparse signal
-  dilutes a strong dense one.
+- A hybrid of lemmatised BM25 and e5 is harmful against e5 alone: Δ -2.98 hit@512. Here, adding the
+  weaker sparse ranking pulls the strong dense one down.
 
 | Candidate | Reference | n | wins | losses | Δ (points) | 95% CI | p (Holm) | Decision |
 |---|---|---|---|---|---|---|---|---|
@@ -225,12 +242,12 @@ Dev selected `multilingual-e5-large` (e5). Against bge-m3 on test:
 
 ### RQ5: rerankers
 
-Dev selected `bge-reranker-v2-m3`, reranking the e5 candidates.
+Dev selected `bge-reranker-v2-m3`, reranking the e5 candidates ([PLAN-M3](../PLAN-M3.md)).
 
 - On test it adds +3.52 hit@512 and +4.16 answer@512 (recommended on both).
 - Its Turkish fine-tune (seroe) is about as good, at +3.27.
 - Qwen3-Reranker-0.6B gains +1.52, below the threshold.
-- Two rerankers are harmful:
+- These rerankers are harmful:
   - the English `ms-marco-MiniLM-L12-v2` reranker, used by the RAGTurk paper: -15.06;
   - the Turkish fine-tune of Qwen3-Reranker: -45.01.
 
@@ -264,19 +281,29 @@ Dev selected `bge-reranker-v2-m3`, reranking the e5 candidates.
 
 ### RQ4: contextual retrieval and late chunking
 
+Dev selected C1, the contextual pipeline below ([PLAN-M4](../PLAN-M4.md)).
+
 **Contextual retrieval.** Qwen3-4B writes a short context for every chunk; the context is indexed with the chunk.
 
 - Generating it for all 33,341 chunks took 3.7 hours on one 8 GB laptop GPU.
 - It helps BM25 a lot: +8.20 hit@512 and +2.98 answer@512.
 - It does not help e5: -0.11 hit and -1.88 answer.
-- The hybrid of the two contextual indexes beats the plain hybrid by +3.79.
+- The hybrid of the two contextual indexes beats the plain hybrid by +3.79 (recommended).
 
 **Late chunking.** The whole document is embedded and its token vectors are then pooled per chunk.
 
-- With e5 it raises hit@512 by +2.85 but lowers answer@512 by -12.08. That pattern fits
-  chunk vectors that blur toward the document: they still find the right document, but not the exact passage.
-- With bge-m3 it collapses (-45.15).
+- With e5 it is recommended on hit@512 (+2.85) but harmful on answer@512
+  (-12.08).
+- With bge-m3 it collapses: Δ -45.15 against bge-m3 and -40.13 against its naive-mean
+  control. The control itself is -5.02 against bge-m3, so the pooling explains only a small part.
 - The direction of each effect is the same as on dev.
+- A dev diagnosis ([PLAN-M4](../PLAN-M4.md)) points to the same cause for both models:
+  - Late chunk vectors of one document collapse toward each other. Their within-document cosine is much higher than
+    for naive chunks, so the right passage is harder to tell apart inside its document.
+  - For bge-m3, ranking across documents also breaks.
+  - Neither model was trained for this kind of pooling.
+
+  That fits the e5 pattern: the right document is still found, the exact passage less often.
 
 | Candidate | Reference | n | wins | losses | Δ (points) | 95% CI | p (Holm) | Decision |
 |---|---|---|---|---|---|---|---|---|
@@ -386,10 +413,10 @@ On answer@512 none differs from C0 significantly. The reranker closes most of th
 **Results.**
 
 - P2 and P3 beat B0 by +5.60 and +6.60 points of judged accuracy, and both are recommended.
-- P1 reaches 55.0%, a gain of +4.40, but that is not significant after Holm (p 0.0672).
+- P1 reaches 55.0%, a gain of +4.40, which is not significant (Holm p 0.0672).
 - P3 over P2 is +1.00, not significant.
-- So the retrieval ranking carries over to answers, with smaller gaps: a 4B generator does not always turn a good
-  context into a correct answer.
+- The order of P1, P2 and P3 on judged accuracy is their order on hit@512. Only the gains over B0 are significant,
+  though; B0's own retrieval was not run on the test split.
 
 **INTERPRETATION questions.** They stay at 35.2–38.0% for every pipeline. Retrieval is also
 weaker on them (C0 hit@512 83.69 vs 90.94 on FACTUAL), but most of that gap is likely the
@@ -425,15 +452,29 @@ without seeing which pipeline produced them.
 
 ## 5. Recommended pipeline (D1)
 
-For D1, use `struct-256` chunks, a hybrid of lemmatised BM25 and e5, and bge-reranker-v2-m3 (C0).
+The pipeline this study selects for D1 is C0: `struct-256` chunks, a hybrid of lemmatised BM25 and e5, and
+bge-reranker-v2-m3. What backs it under the decision rule:
 
-- C0 reaches 87.54 hit@512 and 97.65 answer@512.
-- The contextual version C1 reaches 87.97 and 97.49. That is a difference of +0.43 on hit, below the
-  threshold, and none on answer, for 3.7 GPU hours of context generation.
-- Contextual retrieval is worth its cost only in a BM25-heavy pipeline without a reranker, where it adds
-  +8.20.
-- Do not use late chunking with these models. It trades the answer passage for the document.
-- Do not use the English MiniLM reranker on Turkish.
+- End to end, C0 (P2) is recommended over the simple baseline.
+- Two of its components are recommended on their own: lemmatised over plain BM25, and the reranker over e5 alone.
+- The other two are kept from dev without a test win. `struct-256` is level with RAGTurk's chunks, and e5 over
+  bge-m3 is below the threshold.
+
+C0 reaches 87.54 hit@512 and 97.65 answer@512. The contextual version C1 reaches 87.97 and
+97.49:
+
+- The difference on hit is +0.43, below the threshold.
+- There is no significant difference on answer.
+- The cost is 3.7 GPU hours of context generation.
+
+Contextual retrieval pays off clearly at the component level, in BM25 (+8.20). So it would justify C1 only
+in a sparse-heavy pipeline, which was not tested.
+
+Other results on D1:
+
+- **Late chunking:** with e5 it is recommended on hit@512 but harmful on answer@512, and its pipelines are below the
+  threshold. With bge-m3 it is harmful on both metrics.
+- **The English MiniLM reranker** is harmful on both metrics.
 
 ## 6. Threats to validity
 
@@ -484,9 +525,10 @@ For D1, use `struct-256` chunks, a hybrid of lemmatised BM25 and e5, and bge-rer
 - **The judge parser** reads the verdict by substring. A handful of "partly correct" outputs were therefore counted
   as correct, even though the instructions said to judge them wrong. The count and its effect are in
   [PLAN-M5](../PLAN-M5.md).
-- **Two runs of the same configuration.** Lemmatised BM25 was run in both RQ2 and RQ4. The two runs differ on one
-  question, because tied BM25 scores were ordered differently. That is why the two `bm25-lemma` rows in the overlap
-  table differ slightly. No decision is affected.
+- **The same configuration in two RQs.** Some configurations were run separately for two RQs: lemmatised BM25 in
+  RQ2 and RQ4, and C0 in RQ5 and RQ4. Their results differ very slightly (for example, tied BM25 scores ordered differently;
+  [PLAN-M5](../PLAN-M5.md)). That is why rows such as the two `bm25-lemma` rows in the overlap table, or C0's
+  hit@1024, differ in the last digits. No decision is affected.
 - **Other limits:**
   - one corpus, with automatically generated questions;
   - one generator and one judge, both 4B;

@@ -49,7 +49,7 @@ def _rq4(cand, metric="hit", field="diff"):
 SCALARS: dict[str, tuple] = {
     **{f"meta.{k}": ("meta", k) for k in (
         "n_test", "n_answer", "n_docs", "n_chunks", "n_phase2", "agreement", "kappa", "n_labels", "overlap_median",
-        "ctx_hours", "n_contexts", "labels_human_pct", "labels_judge_pct")},
+        "ctx_hours", "n_contexts", "labels_human_pct", "labels_judge_pct", "n_primary", "n_primary_recommended")},
     "rq1.bm25.struct": _rq1("bm25-raw", "struct-256"),
     "rq1.bge.struct": _rq1("bge-m3", "struct-256"),
     "rq1.bm25.o64": _rq1("bm25-raw", "fixed-256-o64"),
@@ -83,6 +83,10 @@ SCALARS: dict[str, tuple] = {
     "rq4.late_e5": _p("rq4-components", "late-e5", "e5"),
     "rq4.late_e5.answer": _p("rq4-components", "late-e5", "e5", "answer_in_context"),
     "rq4.late_bge": _p("rq4-components", "late-bge-m3", "bge-m3"),
+    "rq4.late_bge.naive": _p("rq4-components", "late-bge-m3", "naive-mean-bge-m3"),
+    "rq4.naive_bge": _p("rq4-components", "naive-mean-bge-m3", "bge-m3"),
+    "rq4.ctx_hybrid.label": _p("rq4-components", "hybrid:ctx-bm25-lemma+ctx-e5", "hybrid:bm25-lemma+e5", field="label"),
+    "rq4.late_e5.label": _p("rq4-components", "late-e5", "e5", field="label"),
     "rq4.c1": _rq4("hybrid:ctx-bm25-lemma+ctx-e5" + _RR),
     "rq4.c2": _rq4("hybrid:bm25-lemma+late-e5" + _RR),
     "rq4.c3": _rq4("hybrid:ctx-bm25-lemma+late-e5" + _RR),
@@ -293,6 +297,9 @@ def _meta(res: dict, name: str) -> str:
              "kappa": f"{p2['kappa']:.3f}", "n_labels": str(p2["n_labels"]), "n_phase2": str(p2["n_questions"]),
              "overlap_median": f"{res['overlap']['median']:.3f}",
              "ctx_hours": f"{res['contexts']['seconds'] / 3600:.1f}", "n_contexts": f"{res['contexts']['n']:,}"}
+    words = ["no", "one", "two", "three", "four", "five", "six", "seven"]
+    known["n_primary"] = words[len(PRIMARY)]
+    known["n_primary_recommended"] = words[sum(r["label"] == "önerilir" for _, r in primary(res))]
     rows = p2["labels"]
     n = sum(int(r["n"]) for r in rows)
     for who in ("human", "judge"):  # overall correct rate of the hand-labelled answers, weighted by n
