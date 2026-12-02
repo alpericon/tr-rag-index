@@ -1,0 +1,65 @@
+{
+ "ALL": {
+  "n": 4463,
+  "hit": 63.46,
+  "span_recall": 58.31,
+  "ndcg10": 0.6502,
+  "mrr": 0.7623,
+  "n_answer": 1275,
+  "answer_in_context": 69.8,
+  "answer_in_context_single": 70.16,
+  "answer@1024": 77.65,
+  "answer@2048": 83.22,
+  "hit@1024": 77.95,
+  "hit@2048": 85.14
+ },
+ "FACTUAL": {
+  "n": 2372,
+  "hit": 66.1,
+  "span_recall": 59.98,
+  "ndcg10": 0.6041,
+  "mrr": 0.6792,
+  "n_answer": 1273,
+  "answer_in_context": 69.84,
+  "answer_in_context_single": 70.2,
+  "answer@1024": 77.69,
+  "answer@2048": 83.27,
+  "hit@1024": 75.59,
+  "hit@2048": 82.04
+ },
+ "INTERPRETATION": {
+  "n": 2091,
+  "hit": 60.45,
+  "span_recall": 56.43,
+  "ndcg10": 0.7026,
+  "mrr": 0.8566,
+  "n_answer": 2,
+  "answer_in_context": 50.0,
+  "answer_in_context_single": 50.0,
+  "answer@1024": 50.0,
+  "answer@2048": 50.0,
+  "hit@1024": 80.63,
+  "hit@2048": 88.67
+ },
+ "meta": {
+  "rq": "rq3",
+  "chunking": "struct-256",
+  "retriever": "trmteb/turkish-embedding-model",
+  "n_chunks": 33341,
+  "seconds": 32.8,
+  "mean_chunk_tokens": 135.2,
+  "limit": 0,
+  "model": {
+   "dtype": "torch.float16",
+   "max_seq_length": 512,
+   "tokenizer_max": 512,
+   "prompts": {
+    "query": "",
+    "document": ""
+   },
+   "default_prompt_name": null
+  },
+  "n_truncated": 0,
+  "index_seconds": 2.1
+ }
+}

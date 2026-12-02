@@ -1,0 +1,53 @@
+{
+ "ALL": {
+  "n": 4463,
+  "hit": 0.0,
+  "span_recall": 0.0,
+  "ndcg10": 0.0,
+  "mrr": 0.0001,
+  "n_answer": 1275,
+  "answer_in_context": 0.0,
+  "answer_in_context_single": 0.0,
+  "answer@1024": 0.0,
+  "answer@2048": 0.0,
+  "hit@1024": 0.0,
+  "hit@2048": 0.0
+ },
+ "FACTUAL": {
+  "n": 2372,
+  "hit": 0.0,
+  "span_recall": 0.0,
+  "ndcg10": 0.0,
+  "mrr": 0.0001,
+  "n_answer": 1273,
+  "answer_in_context": 0.0,
+  "answer_in_context_single": 0.0,
+  "answer@1024": 0.0,
+  "answer@2048": 0.0,
+  "hit@1024": 0.0,
+  "hit@2048": 0.0
+ },
+ "INTERPRETATION": {
+  "n": 2091,
+  "hit": 0.0,
+  "span_recall": 0.0,
+  "ndcg10": 0.0,
+  "mrr": 0.0002,
+  "n_answer": 2,
+  "answer_in_context": 0.0,
+  "answer_in_context_single": 0.0,
+  "answer@1024": 0.0,
+  "answer@2048": 0.0,
+  "hit@1024": 0.0,
+  "hit@2048": 0.0
+ },
+ "meta": {
+  "rq": "rq1",
+  "chunking": "struct-512",
+  "retriever": "random-corpus",
+  "n_chunks": 25059,
+  "seconds": 28.9,
+  "mean_chunk_tokens": 181.6,
+  "limit": 0
+ }
+}

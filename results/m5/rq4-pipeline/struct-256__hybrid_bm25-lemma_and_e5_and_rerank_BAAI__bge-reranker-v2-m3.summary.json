@@ -1,0 +1,64 @@
+{
+ "ALL": {
+  "n": 4463,
+  "hit": 87.54,
+  "span_recall": 75.23,
+  "ndcg10": 0.8489,
+  "mrr": 0.9749,
+  "n_answer": 1275,
+  "answer_in_context": 97.65,
+  "answer_in_context_single": 97.7,
+  "answer@1024": 98.27,
+  "answer@2048": 98.27,
+  "hit@1024": 93.95,
+  "hit@2048": 95.88
+ },
+ "FACTUAL": {
+  "n": 2372,
+  "hit": 90.94,
+  "span_recall": 78.88,
+  "ndcg10": 0.8525,
+  "mrr": 0.9646,
+  "n_answer": 1273,
+  "answer_in_context": 97.72,
+  "answer_in_context_single": 97.78,
+  "answer@1024": 98.35,
+  "answer@2048": 98.35,
+  "hit@1024": 94.01,
+  "hit@2048": 95.49
+ },
+ "INTERPRETATION": {
+  "n": 2091,
+  "hit": 83.69,
+  "span_recall": 71.09,
+  "ndcg10": 0.8448,
+  "mrr": 0.9865,
+  "n_answer": 2,
+  "answer_in_context": 50.0,
+  "answer_in_context_single": 50.0,
+  "answer@1024": 50.0,
+  "answer@2048": 50.0,
+  "hit@1024": 93.88,
+  "hit@2048": 96.32
+ },
+ "meta": {
+  "rq": "rq4-pipeline",
+  "chunking": "struct-256",
+  "retriever": "hybrid:bm25-lemma+e5+rerank:BAAI/bge-reranker-v2-m3",
+  "limit": 0,
+  "corpus": "full",
+  "n_docs": 2790,
+  "n_chunks": 33341,
+  "fake_context": false,
+  "pool": "hybrid:bm25-lemma+e5",
+  "reranker": "BAAI/bge-reranker-v2-m3",
+  "top_n": 50,
+  "model": {
+   "dtype": "torch.float16",
+   "max_length": 512,
+   "num_labels": 1,
+   "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
+  },
+  "score_seconds": 1095.3
+ }
+}

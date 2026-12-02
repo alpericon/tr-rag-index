@@ -27,6 +27,7 @@ from trrag.data.corpus import load_ragturk
 from trrag.data.split import split_questions
 from trrag.eval.run import assert_dev_only, evaluate, summarize
 from trrag.eval.stats import holm
+from trrag.eval.testguard import assert_not_complete, assert_test_only, git_cmd, open_test_run
 from trrag.eval.tokens import QWEN_TOKENIZER, qwen_token_offsets
 from trrag.experiment import (
     CHUNKINGS,
@@ -66,16 +67,38 @@ MODEL_ALIASES = {"bge-m3": "BAAI/bge-m3"}
 # ---------------------------------------------------------------- data
 
 
+SPLIT = "dev"  # scripts/run_m5.py sets "test" (PLAN-M5 T2); the M2–M4 runners all load through load_dev()
+
+
 def load_dev():
+    """The questions of the current SPLIT: dev, except inside the M5 test run."""
+    return load_split(SPLIT)
+
+
+def guard_output(summary_path):
+    """On the test split a finished run is never rerun or overwritten (PLAN-M5 T1)."""
+    if SPLIT == "test":
+        assert_not_complete(summary_path)
+
+
+def load_split(name):
+    """(docs, chunks by doc, questions of one split). The test split goes through the one-shot guard first
+    (PLAN-M5 T1): TRRAG_TEST_RUN=1, a clean tree, the recorded commit and an unchanged plan."""
+    if name not in ("dev", "test"):
+        raise ValueError(f"unknown split {name!r}")
+    if name == "test":
+        ctx = ROOT / "data" / "cache" / "m4" / "contexts_full.jsonl"  # git-ignored, so pinned by hash
+        open_test_run(ROOT / "results" / "m5" / "TEST_RUN.json", ROOT / "PLAN-M5.md", os.environ,
+                      git=lambda *a: git_cmd("-C", str(ROOT), *a), inputs=[ctx, ctx.with_name(ctx.name + ".meta.json")])
     docs, chunks, questions = load_ragturk()
     raw = json.loads((ROOT / "data" / "splits" / "ragturk_wiki.json").read_text(encoding="utf-8"))
     split = {"dev": raw["dev"], "test": raw["test"]}  # the file also holds seed and counts
-    dev = split_questions(questions, split)["dev"]
-    assert_dev_only([q.qid for q in dev], split)
+    qs = split_questions(questions, split)[name]
+    (assert_dev_only if name == "dev" else assert_test_only)([q.qid for q in qs], split)
     by_doc = defaultdict(list)
     for c in chunks:
         by_doc[c.doc_id].append(c)
-    return docs, by_doc, dev
+    return docs, by_doc, qs
 
 
 def doc_offsets(docs):
@@ -190,6 +213,7 @@ def run_grid(rq, chunkings, retrievers, limit):
             rankings, extra = rank(retriever, spans, texts, dev, memo)
             records = evaluate(dev, spans, rankings, texts_by_doc, tok)
             jsonl_path, summary_path = result_paths(out_dir, name, retriever)
+            guard_output(summary_path)
             with jsonl_path.open("w", encoding="utf-8", newline="\n") as f:
                 for r in records:
                     f.write(json.dumps(r, ensure_ascii=False) + "\n")

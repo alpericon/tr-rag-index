@@ -1,0 +1,53 @@
+{
+ "ALL": {
+  "n": 4463,
+  "hit": 54.4,
+  "span_recall": 53.23,
+  "ndcg10": 0.5949,
+  "mrr": 0.601,
+  "n_answer": 1275,
+  "answer_in_context": 55.29,
+  "answer_in_context_single": 54.73,
+  "answer@1024": 80.55,
+  "answer@2048": 92.08,
+  "hit@1024": 79.05,
+  "hit@2048": 92.0
+ },
+ "FACTUAL": {
+  "n": 2372,
+  "hit": 54.09,
+  "span_recall": 55.06,
+  "ndcg10": 0.5469,
+  "mrr": 0.5253,
+  "n_answer": 1273,
+  "answer_in_context": 55.22,
+  "answer_in_context_single": 54.65,
+  "answer@1024": 80.52,
+  "answer@2048": 92.07,
+  "hit@1024": 79.09,
+  "hit@2048": 91.61
+ },
+ "INTERPRETATION": {
+  "n": 2091,
+  "hit": 54.76,
+  "span_recall": 51.15,
+  "ndcg10": 0.6494,
+  "mrr": 0.6868,
+  "n_answer": 2,
+  "answer_in_context": 100.0,
+  "answer_in_context_single": 100.0,
+  "answer@1024": 100.0,
+  "answer@2048": 100.0,
+  "hit@1024": 79.01,
+  "hit@2048": 92.44
+ },
+ "meta": {
+  "rq": "rq1",
+  "chunking": "ragturk",
+  "retriever": "random-doc",
+  "n_chunks": 24103,
+  "seconds": 19.0,
+  "mean_chunk_tokens": 206.8,
+  "limit": 0
+ }
+}

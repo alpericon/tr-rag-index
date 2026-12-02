@@ -1,0 +1,65 @@
+{
+ "ALL": {
+  "n": 4463,
+  "hit": 87.39,
+  "span_recall": 75.13,
+  "ndcg10": 0.8468,
+  "mrr": 0.973,
+  "n_answer": 1275,
+  "answer_in_context": 97.1,
+  "answer_in_context_single": 97.1,
+  "answer@1024": 97.73,
+  "answer@2048": 97.73,
+  "hit@1024": 93.7,
+  "hit@2048": 95.72
+ },
+ "FACTUAL": {
+  "n": 2372,
+  "hit": 90.56,
+  "span_recall": 78.66,
+  "ndcg10": 0.8484,
+  "mrr": 0.9611,
+  "n_answer": 1273,
+  "answer_in_context": 97.17,
+  "answer_in_context_single": 97.18,
+  "answer@1024": 97.8,
+  "answer@2048": 97.8,
+  "hit@1024": 93.59,
+  "hit@2048": 95.15
+ },
+ "INTERPRETATION": {
+  "n": 2091,
+  "hit": 83.79,
+  "span_recall": 71.13,
+  "ndcg10": 0.8449,
+  "mrr": 0.9865,
+  "n_answer": 2,
+  "answer_in_context": 50.0,
+  "answer_in_context_single": 50.0,
+  "answer@1024": 50.0,
+  "answer@2048": 50.0,
+  "hit@1024": 93.83,
+  "hit@2048": 96.37
+ },
+ "meta": {
+  "rq": "rq5",
+  "chunking": "struct-256",
+  "retriever": "intfloat/multilingual-e5-large+rerank:BAAI/bge-reranker-v2-m3",
+  "seconds": 1164.7,
+  "limit": 0,
+  "fake_reranker": false,
+  "pool": "intfloat/multilingual-e5-large",
+  "reranker": "BAAI/bge-reranker-v2-m3",
+  "top_n": 50,
+  "model": {
+   "dtype": "torch.float16",
+   "max_length": 512,
+   "num_labels": 1,
+   "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
+  },
+  "n_pairs": 223150,
+  "n_truncated": 0,
+  "score_seconds": 1115.9,
+  "pairs_per_second": 200.0
+ }
+}

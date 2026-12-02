@@ -1,0 +1,30 @@
+{
+ "fingerprint": {
+  "prompts_sha256": "af12a1b8214bc4074fd1ddfacc2af62420fb2d58f1c8fc006d6ece54a97e3545",
+  "model": "Qwen/Qwen3-4B-Instruct-2507-FP8",
+  "revision": "8591804019c8b22094c3b5b4454e0edc05dffc98",
+  "max_new_tokens": 8,
+  "temperature": 0.0
+ },
+ "runs": [
+  {
+   "model_path": "/mnt/c/Users/alper/hf-models/Qwen3-4B-Instruct-2507-FP8",
+   "vllm": "0.33.0",
+   "torch": "2.14.0+cu130",
+   "max_model_len": 2048,
+   "prefix_caching": true,
+   "gpu_memory_utilization": 0.84,
+   "max_num_seqs": null,
+   "n_generated": 2000,
+   "load_seconds": 82.0,
+   "seconds": 74.4,
+   "generated_tokens": 8932,
+   "finish_length": 3
+  }
+ ],
+ "n_generated": 2000,
+ "seconds": 74.4,
+ "generated_tokens": 8932,
+ "finish_length": 3,
+ "chunks_per_second": 26.88
+}

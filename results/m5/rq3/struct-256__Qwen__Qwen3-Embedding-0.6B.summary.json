@@ -1,0 +1,65 @@
+{
+ "ALL": {
+  "n": 4463,
+  "hit": 77.08,
+  "span_recall": 67.5,
+  "ndcg10": 0.7628,
+  "mrr": 0.9118,
+  "n_answer": 1275,
+  "answer_in_context": 86.9,
+  "answer_in_context_single": 86.96,
+  "answer@1024": 90.59,
+  "answer@2048": 92.71,
+  "hit@1024": 86.51,
+  "hit@2048": 90.41
+ },
+ "FACTUAL": {
+  "n": 2372,
+  "hit": 82.17,
+  "span_recall": 71.12,
+  "ndcg10": 0.7559,
+  "mrr": 0.8592,
+  "n_answer": 1273,
+  "answer_in_context": 86.96,
+  "answer_in_context_single": 87.02,
+  "answer@1024": 90.65,
+  "answer@2048": 92.77,
+  "hit@1024": 87.48,
+  "hit@2048": 90.6
+ },
+ "INTERPRETATION": {
+  "n": 2091,
+  "hit": 71.31,
+  "span_recall": 63.4,
+  "ndcg10": 0.7707,
+  "mrr": 0.9714,
+  "n_answer": 2,
+  "answer_in_context": 50.0,
+  "answer_in_context_single": 50.0,
+  "answer@1024": 50.0,
+  "answer@2048": 50.0,
+  "hit@1024": 85.41,
+  "hit@2048": 90.2
+ },
+ "meta": {
+  "rq": "rq3",
+  "chunking": "struct-256",
+  "retriever": "Qwen/Qwen3-Embedding-0.6B",
+  "n_chunks": 33341,
+  "seconds": 51.4,
+  "mean_chunk_tokens": 135.2,
+  "limit": 0,
+  "model": {
+   "dtype": "torch.bfloat16",
+   "max_seq_length": 8192,
+   "tokenizer_max": 8192,
+   "prompts": {
+    "query": "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:",
+    "document": ""
+   },
+   "default_prompt_name": null
+  },
+  "n_truncated": 0,
+  "index_seconds": 2.1
+ }
+}

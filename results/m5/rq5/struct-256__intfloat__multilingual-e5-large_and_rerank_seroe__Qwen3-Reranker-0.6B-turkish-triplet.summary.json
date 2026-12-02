@@ -1,0 +1,66 @@
+{
+ "ALL": {
+  "n": 4463,
+  "hit": 38.85,
+  "span_recall": 38.72,
+  "ndcg10": 0.4628,
+  "mrr": 0.5772,
+  "n_answer": 1275,
+  "answer_in_context": 62.51,
+  "answer_in_context_single": 61.64,
+  "answer@1024": 76.0,
+  "answer@2048": 86.75,
+  "hit@1024": 58.03,
+  "hit@2048": 76.34
+ },
+ "FACTUAL": {
+  "n": 2372,
+  "hit": 53.75,
+  "span_recall": 44.42,
+  "ndcg10": 0.4875,
+  "mrr": 0.5482,
+  "n_answer": 1273,
+  "answer_in_context": 62.53,
+  "answer_in_context_single": 61.66,
+  "answer@1024": 76.04,
+  "answer@2048": 86.8,
+  "hit@1024": 68.63,
+  "hit@2048": 81.16
+ },
+ "INTERPRETATION": {
+  "n": 2091,
+  "hit": 21.95,
+  "span_recall": 32.25,
+  "ndcg10": 0.4346,
+  "mrr": 0.6101,
+  "n_answer": 2,
+  "answer_in_context": 50.0,
+  "answer_in_context_single": 50.0,
+  "answer@1024": 50.0,
+  "answer@2048": 50.0,
+  "hit@1024": 46.01,
+  "hit@2048": 70.88
+ },
+ "meta": {
+  "rq": "rq5",
+  "chunking": "struct-256",
+  "retriever": "intfloat/multilingual-e5-large+rerank:seroe/Qwen3-Reranker-0.6B-turkish-triplet",
+  "seconds": 3483.0,
+  "limit": 0,
+  "fake_reranker": false,
+  "pool": "intfloat/multilingual-e5-large",
+  "reranker": "seroe/Qwen3-Reranker-0.6B-turkish-triplet",
+  "top_n": 50,
+  "model": {
+   "dtype": "torch.bfloat16",
+   "max_length": 512,
+   "num_labels": 1,
+   "scorer": "transformers sequence classification",
+   "revision": "af58458f3b6d3f255862326d51b0a1c0281c058a"
+  },
+  "n_pairs": 223150,
+  "n_truncated": 0,
+  "score_seconds": 3432.3,
+  "pairs_per_second": 65.0
+ }
+}

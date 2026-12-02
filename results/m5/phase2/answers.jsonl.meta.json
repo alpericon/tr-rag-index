@@ -1,0 +1,30 @@
+{
+ "fingerprint": {
+  "prompts_sha256": "82e086d4170778453b7e7e3143a3000b639a7a482b710644404386a325a96b22",
+  "model": "Qwen/Qwen3-4B-AWQ",
+  "revision": "74d4bd2bd4bff9cafc9345221320bffb08b406a3",
+  "max_new_tokens": 256,
+  "temperature": 0.0
+ },
+ "runs": [
+  {
+   "model_path": "/mnt/c/Users/alper/hf-models/Qwen3-4B-AWQ",
+   "vllm": "0.33.0",
+   "torch": "2.14.0+cu130",
+   "max_model_len": 4096,
+   "prefix_caching": true,
+   "gpu_memory_utilization": 0.84,
+   "max_num_seqs": null,
+   "n_generated": 2000,
+   "load_seconds": 53.2,
+   "seconds": 273.5,
+   "generated_tokens": 108764,
+   "finish_length": 23
+  }
+ ],
+ "n_generated": 2000,
+ "seconds": 273.5,
+ "generated_tokens": 108764,
+ "finish_length": 23,
+ "chunks_per_second": 7.31
+}

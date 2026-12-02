@@ -51,6 +51,7 @@ ALIAS = {"e5": "intfloat/multilingual-e5-large", "bge-m3": "BAAI/bge-m3"}
 GATE_DOCS, SUB_DOCS = 50, 1000
 CTX_RUNS = ["bm25-lemma", "ctx-bm25-lemma", "e5", "ctx-e5", "hybrid:bm25-lemma+e5", "hybrid:ctx-bm25-lemma+ctx-e5"]
 LATE_RUNS = ["e5", "naive-mean-e5", "late-e5", "bge-m3", "naive-mean-bge-m3", "late-bge-m3"]
+DEV_LATE = "late-e5"  # best late dense on dev (results/m4_rq4_dev.md)
 
 
 def selection():
@@ -82,7 +83,7 @@ def corpus_docs(all_docs, dev, mode, limit=0):
 
 
 def corpus_mode():
-    if SMOKE:
+    if SMOKE or m2.SPLIT == "test":  # PLAN-M5 decision 2: RQ4 on test uses the full corpus
         return "full"
     path = OUT / "cost_gate.json"
     if not path.exists():
@@ -263,6 +264,7 @@ def write_run(rq, c, name, rankings, meta, limit):
     out_dir = OUT / rq
     out_dir.mkdir(parents=True, exist_ok=True)
     jsonl_path, summary_path = m2.result_paths(out_dir, c["chunking"], name)
+    m2.guard_output(summary_path)
     with jsonl_path.open("w", encoding="utf-8", newline="\n") as f:
         for r in records:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
@@ -306,10 +308,18 @@ def pipeline_configs(late):
     return [config_name(p, reranker) for p in pools], reranker
 
 
-def run_pipeline(limit):
+def late_choice(chunking=None):
+    """The late dense of C2/C3: chosen on dev (M4); the test run reuses that choice (PLAN-M5)."""
+    if m2.SPLIT == "test":
+        return DEV_LATE
     summaries, _ = load_results("rq4-late")
+    return best_late(summaries, chunking)
+
+
+def run_pipeline(limit, skip=None):
+    """C0–C3 and the +rerank-ctx variant; `skip(name)` drops runs already finished (M5 resume)."""
     c = load(corpus_mode(), limit)
-    late = best_late(summaries, c["chunking"])
+    late = late_choice(c["chunking"])
     names, reranker = pipeline_configs(late)
     contexts = load_contexts(c)
     ctx_texts = contextual_texts(c["texts"], contexts)
@@ -324,6 +334,7 @@ def run_pipeline(limit):
     ctx_pool = "hybrid:ctx-bm25-lemma+ctx-e5"
     jobs = [(n, parse_config(n)[0], c["texts"]) for n in names]
     jobs.append((f"{ctx_pool}+rerank-ctx:{reranker}", ctx_pool, ctx_texts))  # reported, not a candidate
+    jobs = [j for j in jobs if not (skip and skip(j[0]))]
     for name, pool, texts in jobs:
         t0 = time.time()
         rankings = rerank(pools[pool], queries, texts, scorer, top_n)

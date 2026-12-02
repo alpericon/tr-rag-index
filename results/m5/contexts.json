@@ -1,0 +1,41 @@
+{
+ "file": "data/cache/m4/contexts_full.jsonl",
+ "sha256": "2d84b5f24da36923e1161bfaf51455ab4e0db8b2092811989ce30bc7582d908b",
+ "generation": {
+  "fingerprint": {
+   "prompts_sha256": "03449fe527e24b91fcee1f6a9e8901c6a5f8c4bb3e71ee215900269972787439",
+   "model": "Qwen/Qwen3-4B-AWQ",
+   "revision": "74d4bd2bd4bff9cafc9345221320bffb08b406a3",
+   "max_new_tokens": 128,
+   "temperature": 0.0
+  },
+  "runs": [
+   {
+    "model_path": "/mnt/c/Users/alper/hf-models/Qwen3-4B-AWQ",
+    "vllm": "0.33.0",
+    "torch": "2.14.0+cu130",
+    "max_model_len": 8704,
+    "prefix_caching": true,
+    "gpu_memory_utilization": 0.84,
+    "max_num_seqs": null,
+    "n_generated": 33341,
+    "load_seconds": 57.1,
+    "seconds": 13437.0,
+    "generated_tokens": 3347815,
+    "finish_length": 10578
+   }
+  ],
+  "n_generated": 33341,
+  "seconds": 13437.0,
+  "generated_tokens": 3347815,
+  "finish_length": 10578,
+  "chunks_per_second": 2.48
+ },
+ "prompt_template_sha256": "36fe93edecdb4c3fd6c7e9bb9b99e5183ff7916eafcb285fa838e1e7d2214bb8",
+ "cache_key": "fef459dbd606dd2e63d38b93b676d123143c27344622ee6623726cbf316d9352",
+ "n": 33341,
+ "finish_length": 10578,
+ "empty": 0,
+ "non_turkish": 1540,
+ "mean_chars": 297.6
+}

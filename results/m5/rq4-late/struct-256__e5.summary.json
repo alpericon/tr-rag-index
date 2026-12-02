@@ -1,0 +1,67 @@
+{
+ "ALL": {
+  "n": 4463,
+  "hit": 83.87,
+  "span_recall": 72.89,
+  "ndcg10": 0.8183,
+  "mrr": 0.9423,
+  "n_answer": 1275,
+  "answer_in_context": 92.94,
+  "answer_in_context_single": 92.92,
+  "answer@1024": 95.14,
+  "answer@2048": 96.24,
+  "hit@1024": 92.0,
+  "hit@2048": 94.78
+ },
+ "FACTUAL": {
+  "n": 2372,
+  "hit": 87.98,
+  "span_recall": 76.6,
+  "ndcg10": 0.8149,
+  "mrr": 0.9116,
+  "n_answer": 1273,
+  "answer_in_context": 93.01,
+  "answer_in_context_single": 93.0,
+  "answer@1024": 95.21,
+  "answer@2048": 96.31,
+  "hit@1024": 91.99,
+  "hit@2048": 93.68
+ },
+ "INTERPRETATION": {
+  "n": 2091,
+  "hit": 79.2,
+  "span_recall": 68.68,
+  "ndcg10": 0.8222,
+  "mrr": 0.9772,
+  "n_answer": 2,
+  "answer_in_context": 50.0,
+  "answer_in_context_single": 50.0,
+  "answer@1024": 50.0,
+  "answer@2048": 50.0,
+  "hit@1024": 92.01,
+  "hit@2048": 96.03
+ },
+ "meta": {
+  "rq": "rq4-late",
+  "chunking": "struct-256",
+  "retriever": "e5",
+  "limit": 0,
+  "corpus": "full",
+  "n_docs": 2790,
+  "n_chunks": 33341,
+  "fake_context": false,
+  "model": {
+   "dtype": "torch.float16",
+   "max_seq_length": 512,
+   "tokenizer_max": 512,
+   "prompts": {
+    "query": "",
+    "document": ""
+   },
+   "default_prompt_name": null
+  },
+  "n_truncated": 0,
+  "index_seconds": 2.0,
+  "seconds": 17.9
+ }
+}
