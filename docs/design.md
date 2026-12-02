@@ -183,6 +183,10 @@ veri setinin HF'te yayınlanması. Bunlar ileride ayrı adımlar olarak eklenebi
 
 Kabaca bir takvim: M0–M1 1. hafta, M2–M3 2. hafta, M4 3. hafta, M5–M6 4. hafta.
 
+**Durum (2026-12-02):** D2 bekletiliyor (§9 karar 5). M1 ve D2'nin test koşusu (M5b) yapılmadı. M5 ve M6
+yalnızca D1 için tamamlandı. "Genel / alana özgü" ayrımı (§4 karar kuralı) bu yüzden şimdilik yapılamıyor; M6
+raporu ve blog yazısı yalnızca D1'i anlatır. Blog yazısı M6'dan ayrı bir adım.
+
 ## 8. Sonraki proje: avukatlar için hukuk asistanı (future work)
 
 Bu projeden sonra yapılacak. Gerçek kullanıcı ve alan uzmanı olarak bir avukat (Alper'in ablası) yer alacak.
@@ -202,3 +206,5 @@ Bu projeden sonra yapılacak. Gerçek kullanıcı ve alan uzmanı olarak bir avu
 2. D2 ~1200 soru, bunların 300'ü elle doğrulanacak (tahminen ~4 saat).
 3. Claude API şimdilik beklemede. Ayrıntı §5'te, M1'deki karar noktasında.
 4. Hukuk asistanı bir sonraki proje olarak yapılacak (§8).
+5. **2026-12-02: D2 bekletiliyor** (Alper'in kararı). D2 soru üretimi için Claude API maliyeti yüksek bulundu.
+   M1 (mevzuat seti) ve M5b (D2 test koşusu) ileride yapılırsa rapora ek bölüm olarak eklenir.
