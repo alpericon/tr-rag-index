@@ -257,6 +257,7 @@ def test_primary_counts(res):
     ("rq4.late_bge", "-45.15"), ("rq4.c2", "+0.45"), ("rq4.c3", "+0.49"), ("random_doc.hit", "53.89"),
     ("rq4.late_e5", "+2.85"), ("rq4.late_e5.answer", "-12.08"), ("rq3.hybrid", "-2.98"), ("rq1.bge.f512", "-15.14"),
     ("rq4.late_bge.naive", "-40.13"), ("rq4.naive_bge", "-5.02"), ("rq4.ctx_hybrid.label", "recommended"),
+    ("rq5.bge.hit", "87.39"),
 ])
 def test_sensitive_scalars_point_at_the_intended_rows(res, key, value):
     assert R.resolve(res, R.SCALARS[key]) == value

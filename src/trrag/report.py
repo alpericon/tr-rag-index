@@ -99,6 +99,7 @@ SCALARS: dict[str, tuple] = {
     "c1.hit": ("run", "rq4-pipeline", S256, C1, "ALL", "hit"),
     "c1.answer": ("run", "rq4-pipeline", S256, C1, "ALL", "answer_in_context"),
     "rerank_ctx.hit": ("run", "rq4-pipeline", S256, RERANK_CTX, "ALL", "hit"),
+    "rq5.bge.hit": ("run", "rq5", S256, config_name(E5, BGE_RR), "ALL", "hit"),
     **{f"p2.{p}": ("phase2", p, "judge") for p in ("B0", "P1", "P2", "P3")},
     "p2.B0.interp": ("phase2", "B0", "interp"),
     "p2.P3.interp": ("phase2", "P3", "interp"),

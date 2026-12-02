@@ -58,8 +58,14 @@ the whole corpus (33,341 chunks for the default `struct-256` chunking).
 
 **Names used in the tables.**
 
-- **Model names** drop their organisation prefix: e5 is `intfloat/multilingual-e5-large`. The exception is `seroe/`,
-  whose two rerankers are Turkish fine-tunes of a base model listed under its own name.
+- **Model names** are shortened.
+  - Most drop their organisation prefix.
+  - e5 is `intfloat/multilingual-e5-large`.
+  - `trmteb-turkish-embedding` is `trmteb/turkish-embedding-model`.
+  - `seroe/` is kept: its two rerankers are Turkish fine-tunes of base models listed under their own names.
+- `bm25-raw`: BM25 on plain tokens.
+- `fixed-N`: fixed windows of N tokens; `-o64` adds a 64-token overlap.
+- `struct-N`: up to N tokens, split at section headings.
 - `a → b`: a's candidates reranked by b.
 - `hybrid(a, b)`: a and b fused by reciprocal rank fusion (RRF).
 - `bm25-stem` and `bm25-lemma`: BM25 on Snowball stems or on Zeyrek lemmas.
@@ -290,18 +296,21 @@ Dev selected C1, the contextual pipeline below ([PLAN-M4](../PLAN-M4.md)).
 - It does not help e5: -0.11 hit and -1.88 answer.
 - The hybrid of the two contextual indexes beats the plain hybrid by +3.79 (recommended).
 
-**Late chunking.** The whole document is embedded and its token vectors are then pooled per chunk.
+**Late chunking.** Each document is embedded in long windows (512 tokens for e5, the model's limit; up to 8,192 for
+bge-m3). The token vectors of each chunk are then mean-pooled. The naive-mean control pools the same way, but over
+the chunk embedded alone. bge-m3 itself normally uses its CLS vector, not a mean.
 
 - With e5 it is recommended on hit@512 (+2.85) but harmful on answer@512
   (-12.08).
 - With bge-m3 it collapses: Δ -45.15 against bge-m3 and -40.13 against its naive-mean
-  control. The control itself is -5.02 against bge-m3, so the pooling explains only a small part.
+  control. Switching bge-m3 from CLS to mean pooling alone costs -5.02, so most of the collapse comes
+  from the document context.
 - The direction of each effect is the same as on dev.
 - A dev diagnosis ([PLAN-M4](../PLAN-M4.md)) points to the same cause for both models:
   - Late chunk vectors of one document collapse toward each other. Their within-document cosine is much higher than
     for naive chunks, so the right passage is harder to tell apart inside its document.
   - For bge-m3, ranking across documents also breaks.
-  - Neither model was trained for this kind of pooling.
+  - Neither model was trained to pool spans out of a long-document encoding.
 
   That fits the e5 pattern: the right document is still found, the exact passage less often.
 
@@ -457,8 +466,15 @@ bge-reranker-v2-m3. What backs it under the decision rule:
 
 - End to end, C0 (P2) is recommended over the simple baseline.
 - Two of its components are recommended on their own: lemmatised over plain BM25, and the reranker over e5 alone.
-- The other two are kept from dev without a test win. `struct-256` is level with RAGTurk's chunks, and e5 over
-  bge-m3 is below the threshold.
+- Three choices are kept from dev without a test win:
+  - `struct-256` is level with RAGTurk's chunks.
+  - e5 over bge-m3 is below the threshold.
+  - The fusion of BM25 with e5 is harmful without a reranker (-2.98). With the reranker it was not tested as
+    a pair: 87.54 hit@512 against 87.39 for e5 → reranker.
+
+Dev selected C1 by the selection rule ([PLAN-M4](../PLAN-M4.md)). On test, C1's gain over C0 is below the threshold.
+Preferring the cheaper C0 is our cost judgement, not an outcome of the decision rule; both are recommended over the
+baseline.
 
 C0 reaches 87.54 hit@512 and 97.65 answer@512. The contextual version C1 reaches 87.97 and
 97.49:
