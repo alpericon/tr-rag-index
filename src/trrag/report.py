@@ -45,7 +45,7 @@ def pval(p: float) -> str:
 
 _SHORT = [("+rerank-ctx:BAAI/bge-reranker-v2-m3", "+rerank:bge-reranker-v2-m3 (reads the context)"),
           ("BAAI/bge-reranker-v2-m3", "bge-reranker-v2-m3"), ("intfloat/multilingual-e5-large", "e5"),
-          ("cross-encoder/ms-marco-MiniLM-L12-v2", "ms-marco-MiniLM-L12"), ("Qwen/", ""), ("newmindai/", ""),
+          ("cross-encoder/", ""), ("Qwen/", ""), ("newmindai/", ""),
           ("trmteb/turkish-embedding-model", "trmteb-turkish-embedding")]
 
 
@@ -64,7 +64,10 @@ _PLACEHOLDER = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 
 
 def render(template: str, values: dict[str, str]) -> str:
-    """Fill every {{key}}. A key without a value, or a value the template never uses, is an error."""
+    """Fill every {{key}}. A key without a value, a value the template never uses, or a stray {{ or }} is an
+    error."""
+    if bad := [s for s in _PLACEHOLDER.sub("", template).splitlines() if "{{" in s or "}}" in s]:
+        raise ValueError(f"malformed placeholders: {bad}")
     used, missing = set(), set()
 
     def sub(m):

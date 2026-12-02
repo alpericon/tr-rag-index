@@ -115,3 +115,5 @@ Kod (T1–T3) ~3–4 saat; metin (T4–T5) ~3 saat; review ve düzeltmeler ~1–
   M5'in kendi çıktısından (`results/m5_test_d1.md`, `results/m5_phase2.md`) okur. `tests/test_report.py`,
   bootstrap'a bağlı olmayan her sütunu (n, wins, losses, Δ, p, Holm p, karar) `family_rows` ile jsonl'den, Faz 2
   özetini ve elle etiket uyumunu ham dosyalardan yeniden hesaplayıp okunanla karşılaştırır.
+  Leksikal örtüşme yarıları ise kopyalanır, yeniden hesaplanmaz: hesap test sorularının metnini ister, o da test
+  korumasından (`TRRAG_TEST_RUN`) geçer ve M6 onu çalıştırmaz.
