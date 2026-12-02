@@ -11,7 +11,7 @@ import json
 import re
 from pathlib import Path
 
-from trrag.m5 import BGE_RR, E5, FAMILIES, PRIMARY, RQ1_CANDIDATES, S256
+from trrag.m5 import BGE_RR, C0, C1, C2, C3, E5, FAMILIES, PRIMARY, RERANK_CTX, RQ1_CANDIDATES, S256
 from trrag.retrieval.rerank import config_name
 
 RQ_DIRS = ("rq1", "rq2", "rq3", "rq5", "rq4-ctx", "rq4-late", "rq4-pipeline")
@@ -304,6 +304,12 @@ def fig_primary(res: dict) -> list[tuple[str, float, tuple[float, float], str]]:
     return [(PRIMARY_NAME[fam], r["diff"], r["ci"], LABEL_EN[r["label"]]) for fam, r in primary(res)]
 
 
+def fig_primary_labels(res: dict) -> list[str]:
+    """Row labels of the primary-claims figure: the question and its metric (RQ1 is answer@512, the rest hit@512)."""
+    label = {"hit": "hit@512", "answer_in_context": "answer@512"}
+    return [f"{PRIMARY_NAME[fam]}, {label[FAMILIES[fam]['metrics'][0]]}" for fam, _ in primary(res)]
+
+
 def fig_rq1(res: dict) -> dict[str, list[tuple[str, float]]]:
     """answer@512 by chunking (the RAGTurk chunker first), per retriever."""
     return {ret: [(c, res["summaries"][("rq1", c, ret)]["ALL"]["answer_in_context"])
@@ -311,10 +317,12 @@ def fig_rq1(res: dict) -> dict[str, list[tuple[str, float]]]:
 
 
 def fig_pipelines(res: dict) -> list[tuple[str, float]]:
-    """hit@512 from dense alone to the full pipelines: e5, e5 + reranker, then the RQ4 pipelines."""
-    keys = [("rq5", S256, E5), ("rq5", S256, config_name(E5, BGE_RR))]
-    keys += [k for k in res["summaries"] if k[0] == "rq4-pipeline"]
-    return [(short(k[2]), res["summaries"][k]["ALL"]["hit"]) for k in keys]
+    """hit@512 from dense alone to the full pipelines: e5, e5 + reranker, then the RQ4 pipelines C0-C3, in that
+    order, each labelled with its PLAN-M4 name."""
+    hit = {k: s["ALL"]["hit"] for k, s in res["summaries"].items()}
+    rows = [(short(n), hit[("rq5", S256, n)]) for n in (E5, config_name(E5, BGE_RR))]
+    rq4 = [("C0", C0), ("C1", C1), ("C1-ctx", RERANK_CTX), ("C2", C2), ("C3", C3)]
+    return rows + [(f"{c}: {short(n)}", hit[("rq4-pipeline", S256, n)]) for c, n in rq4]
 
 
 def fig_phase2(res: dict) -> list[tuple[str, float, float]]:

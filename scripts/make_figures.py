@@ -51,7 +51,7 @@ def primary_claims(res, path):
                 label=None if label in seen else label)
         seen.add(label)
         ax.text(hi + 0.25, y, R.signed(diff), va="center", fontsize=8, color=TEXT)
-    ax.set_yticks(range(len(rows)), [r[0] for r in rows])
+    ax.set_yticks(range(len(rows)), R.fig_primary_labels(res)[::-1])
     ax.set_xlabel("Δ in points, candidate − reference (95% CI)")
     ax.set_title("Pre-registered claims on the D1 test set")
     ax.legend(frameon=False, loc="upper right", fontsize=8)
