@@ -268,20 +268,24 @@ Test: 4.463 soru (answer@512 için uygun 1.275), tam korpus (2.790 belge, 33.341
 | RQ4 | ctx-bm25-lemma vs bm25-lemma | hit@512 | +8,20 | **önerilir** |
 | RQ4 | C1 (bağlamlı hibrit + reranker) vs C0 | hit@512 | +0,43 | anlamlı, eşiğin altında |
 
-- **RQ1 parçalama:** Yapısal parçalama (struct-256/512) korpusun kendi parçalarıyla aynı düzeyde; hiçbir sabit
-  boyut onları geçmiyor. Büyük sabit parçalar zarar veriyor: fixed-1024 BM25'te −7,3, bge-m3'te −19,8 puan
-  (answer@512); bge-m3'te fixed-512 de −15,1. Uzun parça, cevabı 512 token bütçesinin dışında bırakıyor.
+- **RQ1 parçalama:** Yapısal parçalama (struct-256/512) korpusun kendi parçalarıyla (ragturk) aynı düzeyde; hiçbir
+  sabit boyutun ragturk'a karşı Holm sonrası anlamlı bir üstünlüğü yok (en yakını fixed-256-o64, BM25'te +1,9,
+  Holm p 0,11). Büyük sabit parçalar zarar veriyor: fixed-1024 BM25'te −7,3, bge-m3'te −19,8 puan (answer@512);
+  bge-m3'te fixed-512 de −15,1. Muhtemel sebep, uzun parçanın cevabı 512 token bütçesinin dışında bırakması:
+  bütçe 1.024'e çıkınca bu hatların answer oranı büyük ölçüde toparlanıyor (ör. fixed-1024/bm25-raw 80,9 → 92,1).
 - **RQ2 sparse:** Türkçe biçimbilim önemli: lemma +4,4, stem +2,8 puan (hit@512). Hibrit (BM25 + bge-m3) ham
   BM25'e göre +11,8 ile +13,7.
-- **RQ3 dense:** e5 ve bge-m3 başta; e5 farkı eşiğin altında (+1,2). Türkçe'ye özel modellerin üçü de bge-m3'ün
-  gerisinde (−5,6 ile −19,2). e5 tek başına, BM25-lemma ile hibritinden daha iyi (−3,0, zarar veriyor): güçlü bir
+- **RQ3 dense:** e5 ve bge-m3 başta; e5 farkı eşiğin altında (+1,2). Diğer üç model bge-m3'ün gerisinde:
+  Qwen3-Embedding-0.6B −5,6; Türkçe'ye özel iki model, Mursit-Large-TR −9,2 ve trmteb −19,2. e5 tek başına, BM25-lemma ile hibritinden daha iyi (−3,0, zarar veriyor): güçlü bir
   dense modele zayıf bir sparse eklemek hit@512'yi düşürüyor.
 - **RQ5 reranker:** bge-reranker-v2-m3 +3,5 (hit) ve +4,2 (answer); Türkçe ince ayarlı sürümü (seroe, bge)
   aynı düzeyde (+3,3). İngilizce MiniLM (−15,1) ve Türkçe ince ayarlı Qwen3 reranker (−45,0) zarar veriyor.
 - **RQ4 contextual / late:** Bağlam BM25'e büyük katkı yapıyor (+8,2 hit, +3,0 answer), e5'e yapmıyor
   (−0,1 hit, −1,9 answer). Reranker sonrası C1, C0'dan yalnızca +0,43 iyi: reranker bileşen farkının çoğunu
   kapatıyor. late-e5 hit@512'yi artırıp (+2,9) answer@512'yi düşürüyor (−12,1); late-bge-m3 çöküyor (−45,2).
-  Dev'deki tablo testte aynen tekrarlandı.
+  Bu etkilerin yönleri dev'dekiyle aynı. Hat ailesinin diğer üyeleri de C0'ın üstünde ama eşiğin altında: en
+  yüksek hit@512'yi reranker'ın bağlamlı metni puanladığı varyant aldı (88,8, +1,30, Holm p 0,009); late-e5'li
+  hatlar +0,45 ve +0,49. answer@512'de hiçbir hat C0'dan farklı değil.
 - **Seçilen hat:** `struct-256 + hybrid:bm25-lemma+e5 + bge-reranker-v2-m3` (C0) ve bağlamlı sürümü (C1),
   hit@512 87,5 ve 88,0, answer@512 97,7 ve 97,5. Aradaki fark pratikte önemsiz; bağlam üretiminin maliyeti
   (33.341 chunk için ~3,7 saat GPU) C1'i ancak sparse ağırlıklı bir hatta haklı çıkarır.
@@ -297,11 +301,14 @@ Test: 4.463 soru (answer@512 için uygun 1.275), tam korpus (2.790 belge, 33.341
 
 - P3 vs P2 +1,0, anlamlı değil. Retrieval tarafındaki sıralama uçtan uca doğrulukta da korunuyor, ama fark
   retrieval metriklerinden küçük: 4B üreteç, iyi bağlamı her zaman doğru cevaba çeviremiyor. INTERPRETATION
-  sorularında tüm hatlar %35–38'de kalıyor; darboğaz orada üreteç.
+  sorularında tüm hatlar %35–38'de kalıyor; bu sorularda retrieval da daha zayıf (hit@512 ~%84 vs FACT ~%91),
+  ama aradaki büyük fark muhtemelen üreteçten kaynaklanıyor.
 - **Judge güvenilirliği:** 100 elle etiketle uyum %87,0, Cohen's kappa 0,729; önceden kayıtlı %80 eşiğinin
   üstünde. Judge, Alper'den biraz katı (toplam %58 vs %63 doğru); üreteçle aynı aileden olmasına rağmen kayırma
   yönünde bir sapma görülmedi. Hat başına 25 etiket hatları sıralamak için yeterli değil.
 
 **Sınırlılıklar:** Tek korpus (D1, Wikipedia kaynaklı); D2 (mevzuat) M5b'de. Sorular otomatik üretilmiş
 RAGTurk soruları. Tek üreteç ve tek judge, ikisi de 4B; 8B judge 8 GB GPU'ya sığmadı. Faz 2 500 soruyla
-sınırlı. answer@512 yalnızca kısa cevaplı 1.275 soruda ölçülebiliyor.
+sınırlı. answer@512 yalnızca kısa cevaplı 1.275 soruda ölçülebiliyor. Judge kararı alt dize eşleşmesiyle
+okunuyor (dondurulmuş `parse_judge`): judge'ın ~6 "KISMEN/KISMALI DOĞRU" çıktısı, talimat "kısmen doğru ise
+YANLIŞ" dediği hâlde doğru sayıldı; etkisi 2.000 kararda 1 puandan az.
