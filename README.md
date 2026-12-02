@@ -21,7 +21,8 @@ question and tested for significance under a decision rule fixed before the test
 
 - **Report: [docs/report.md](docs/report.md)**
 - Design: [docs/design.md](docs/design.md) (in Turkish)
-- Plans and their results, one per milestone (in Turkish): [PLAN-M0](PLAN-M0.md) to [PLAN-M6](PLAN-M6.md)
+- Plans and their results, one per milestone (in Turkish): [PLAN-M0](PLAN-M0.md), then [PLAN-M2](PLAN-M2.md) to
+  [PLAN-M6](PLAN-M6.md). M1, the D2 question set, is postponed with D2.
 
 ## Findings (D1)
 

@@ -252,13 +252,18 @@ def display(key: tuple[str, str, str]) -> str:
     return f"{c} / {n}" if rq == "rq1" else n
 
 
+def summary_files(d: Path) -> list[Path]:
+    """The run summaries of one results dir, sorted by file name as a string (Windows paths compare case-blind)."""
+    return sorted(d.glob("*.summary.json"), key=lambda p: p.name)
+
+
 def load(root: Path) -> dict:
     """Everything the report reads, from the committed result files under root/results."""
     test_md = (root / "results" / "m5_test_d1.md").read_text(encoding="utf-8")
     phase2_md = (root / "results" / "m5_phase2.md").read_text(encoding="utf-8")
     summaries = {}
     for rq in RQ_DIRS:
-        for p in sorted((root / "results" / "m5" / rq).glob("*.summary.json")):
+        for p in summary_files(root / "results" / "m5" / rq):
             s = json.loads(p.read_text(encoding="utf-8"))
             summaries[(rq, s["meta"]["chunking"], s["meta"]["retriever"])] = s
     m = re.search(r"Test: (\d+) questions; answer@512 eligible: (\d+)\. Corpus: D1, all ([\d,]+) documents", test_md)
