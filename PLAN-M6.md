@@ -141,14 +141,14 @@ Kod (T1–T3) ~3–4 saat; metin (T4–T5) ~3 saat; review ve düzeltmeler ~1–
   - Eşleştirilmiş tabloların bootstrap'a bağlı olmayan sütunları jsonl'den, Faz 2 özeti ve etiket uyumu ham
     dosyalardan testte yeniden hesaplanıyor.
 - **Review'lar:**
-  - T1: APPROVE.
+  - T1: APPROVE (bulgular düzeltildi).
   - T2: APPROVE.
-  - T3: APPROVE.
+  - T3: APPROVE (bulgular düzeltildi).
   - T4: REJECT; iki düzeltme turundan sonra APPROVE. Asıl bulgu, late chunking'in etiketine aykırı bir "kullanmayın"
     cümlesiydi.
   - T6 son review: REJECT (platform sırası); düzeltildi, iki platformda doğrulandı.
 - **Testler:** 224 geçiyor (WSL); rapor testleri Windows'ta da geçiyor. Sonuç dosyalarına dokunulmadı
   (`git diff main..m6 -- results/` boş), test koruması gerektiren hiçbir şey çalıştırılmadı.
-- **Açık kalanlar:** Blog yazısı (ayrı adım), D2 (M1, M5b) bekletiliyor. Rapordaki iki cümle ("C0 ve C1 tabana
+- **Açık kalanlar:** Blog yazısı (ayrı adım), D2 (M1, M5b) bekletiliyor. Rapordaki ve README'deki birer cümle ("C0 ve C1 tabana
   göre önerilir, birbirinden anlamlı farklı değil") etiketlerden üretilmiyor, elle yazılı; sonuçlar donmuş olduğu
   için kabul edildi.
