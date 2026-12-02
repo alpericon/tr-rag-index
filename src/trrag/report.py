@@ -63,6 +63,10 @@ def short(name: str) -> str:
 _PLACEHOLDER = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 
 
+def placeholders(template: str) -> set[str]:
+    return set(_PLACEHOLDER.findall(template))
+
+
 def render(template: str, values: dict[str, str]) -> str:
     """Fill every {{key}}. A key without a value, a value the template never uses, or a stray {{ or }} is an
     error."""
