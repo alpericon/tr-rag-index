@@ -205,10 +205,21 @@ def test_fig_rq1(res):
 
 
 def test_fig_pipelines(res):
-    rows = dict(R.fig_pipelines(res))
-    assert rows["e5"] == res["summaries"][("rq5", "struct-256", "intfloat/multilingual-e5-large")]["ALL"]["hit"]
-    assert rows[R.short(C0)] == 87.54
-    assert len(rows) == 7
+    from trrag.m5 import C1, C2, C3
+
+    rq5 = [("rq5", "e5", "intfloat/multilingual-e5-large"),
+           ("rq5", "e5 → bge-reranker-v2-m3", "intfloat/multilingual-e5-large+rerank:BAAI/bge-reranker-v2-m3")]
+    rq4 = [("C0", C0), ("C1", C1), ("C1-ctx", RERANK_CTX), ("C2", C2), ("C3", C3)]
+    want = [(label, res["summaries"][(rq, "struct-256", name)]["ALL"]["hit"]) for rq, label, name in rq5]
+    want += [(f"{c}: {R.short(n)}", res["summaries"][("rq4-pipeline", "struct-256", n)]["ALL"]["hit"])
+             for c, n in rq4]
+    assert R.fig_pipelines(res) == want
+    assert dict(R.fig_pipelines(res))["C0: " + R.short(C0)] == 87.54
+
+
+def test_fig_primary_labels_carry_the_metric(res):
+    assert R.fig_primary_labels(res)[0] == "RQ1 chunking (BM25), answer@512"
+    assert R.fig_primary_labels(res)[2] == "RQ2 sparse, hit@512"
 
 
 def test_fig_phase2(res):
