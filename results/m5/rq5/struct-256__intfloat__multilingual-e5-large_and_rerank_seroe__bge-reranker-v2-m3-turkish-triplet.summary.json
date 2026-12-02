@@ -1,0 +1,65 @@
+{
+ "ALL": {
+  "n": 4463,
+  "hit": 87.14,
+  "span_recall": 74.71,
+  "ndcg10": 0.848,
+  "mrr": 0.9705,
+  "n_answer": 1275,
+  "answer_in_context": 97.02,
+  "answer_in_context_single": 97.02,
+  "answer@1024": 97.57,
+  "answer@2048": 97.73,
+  "hit@1024": 93.55,
+  "hit@2048": 95.59
+ },
+ "FACTUAL": {
+  "n": 2372,
+  "hit": 90.3,
+  "span_recall": 78.05,
+  "ndcg10": 0.8454,
+  "mrr": 0.9598,
+  "n_answer": 1273,
+  "answer_in_context": 97.09,
+  "answer_in_context_single": 97.1,
+  "answer@1024": 97.64,
+  "answer@2048": 97.8,
+  "hit@1024": 93.51,
+  "hit@2048": 95.07
+ },
+ "INTERPRETATION": {
+  "n": 2091,
+  "hit": 83.55,
+  "span_recall": 70.91,
+  "ndcg10": 0.8509,
+  "mrr": 0.9827,
+  "n_answer": 2,
+  "answer_in_context": 50.0,
+  "answer_in_context_single": 50.0,
+  "answer@1024": 50.0,
+  "answer@2048": 50.0,
+  "hit@1024": 93.59,
+  "hit@2048": 96.17
+ },
+ "meta": {
+  "rq": "rq5",
+  "chunking": "struct-256",
+  "retriever": "intfloat/multilingual-e5-large+rerank:seroe/bge-reranker-v2-m3-turkish-triplet",
+  "seconds": 1178.5,
+  "limit": 0,
+  "fake_reranker": false,
+  "pool": "intfloat/multilingual-e5-large",
+  "reranker": "seroe/bge-reranker-v2-m3-turkish-triplet",
+  "top_n": 50,
+  "model": {
+   "dtype": "torch.float16",
+   "max_length": 512,
+   "num_labels": 1,
+   "revision": "5dbea7efe856e2e48f1bd4b7533d3053cd58d60e"
+  },
+  "n_pairs": 223150,
+  "n_truncated": 0,
+  "score_seconds": 1127.5,
+  "pairs_per_second": 197.9
+ }
+}

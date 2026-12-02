@@ -1,6 +1,6 @@
 # M5 planı: D1 test koşusu (tek seferlik) ve Faz 2 uçtan uca
 
-**Durum: ONAYLANDI 2026-11-26.** Tasarım: [docs/design.md](docs/design.md) (§2 Faz 2, §3 ayırım,
+**Durum: TAMAMLANDI 2026-12-02** (onay 2026-11-26; test koşusu 2026-11-29, `m5-prereg` = `9ce5118`). Tasarım: [docs/design.md](docs/design.md) (§2 Faz 2, §3 ayırım,
 §4 metrikler ve karar kuralı dondurulmuş, §7 M5). Önceki aşamalar: [PLAN-M2.md](PLAN-M2.md),
 [PLAN-M3.md](PLAN-M3.md), [PLAN-M4.md](PLAN-M4.md); seçimler `results/m2/selection.json`.
 
@@ -235,3 +235,73 @@ Kod (T1, T2, T4) ~1 gün; tam korpus bağlamları ~3.3 saat; smoke ve review ~2 
     için RQ2'deki değeri tüm tablolar için geçerli, raporda öyle belirtilir.
   - Ertelenen (LOW): `phase2_report` test'te 500/4×500 sayım kontrolü yapmıyor; eksik kayıt KeyError ile
     yüksek sesle düşüyor.
+
+## Test koşusu sırasında ve sonrasında (T8–T10)
+
+- **Başlatma:** İlk iki başlatma denemesi PowerShell/`wsl --` tırnak sorunu yüzünden hiçbir şey çalıştırmadan
+  düştü (koruma kaydı oluşmadı, test okunmadı). Üçüncü deneme `wsl -e` ile başladı. Alper'in isteğiyle koşu
+  2 dakika sonra durduruldu (RQ1'in 2 koşusu bitmişti) ve 2026-11-29 gecesi aynı commit'ten kaldığı yerden
+  devam etti (00:20–06:50). Bitmiş koşular atlandı; ara sonuçlara bakılmadı.
+- **Etiketler:** Alper doldurulmuş dosyayı `labels_filled.csv` adıyla koydu; satırlar, kimlikler ve metinler
+  orijinalle birebir aynı, 100/100 etiket geçerli. Boş orijinal `labels_blank.csv` olarak saklandı, doldurulmuş
+  dosya `labels.csv` yapıldı. Etiketleme bittiği için anahtar `results/m5/phase2/label_key.json`'a kopyalandı.
+- **Aynı yapılandırmanın iki koşusu:** `bm25-lemma` RQ2'de ve RQ4'te ayrı ayrı koşuldu; 4.463 sorunun 1'inde
+  hit farklı (eşit BM25 puanlarında farklı sıralama). Tablolar arası farklar ≤ 0,05 puan; hiçbir kararı
+  etkilemiyor.
+- **Sonuçtan sonra plan dosyası değişti** (bu bölüm ve Sonuç). Koruma bundan sonraki test okumalarını reddeder;
+  bu bilerek böyle: test koşusu bitti.
+
+## Sonuç (test, D1, tek seferlik)
+
+Test: 4.463 soru (answer@512 için uygun 1.275), tam korpus (2.790 belge, 33.341 struct-256 chunk). Ayrıntılar
+`results/m5_test_d1.md` ve `results/m5_phase2.md`. Karar kuralı: Δ ≥ +2 puan ve Holm p < 0,05 ise "önerilir".
+
+**Ana iddialar (dev seçimleri testte):**
+
+| RQ | Karşılaştırma | Metrik | Δ (puan) | Karar |
+|---|---|---|---|---|
+| RQ1 | struct-256 vs ragturk, BM25-raw | answer@512 | +0,94 | anlamlı değil |
+| RQ1 | struct-256 vs ragturk, bge-m3 | answer@512 | +0,71 | anlamlı değil |
+| RQ2 | bm25-lemma vs bm25-raw | hit@512 | +4,37 | **önerilir** |
+| RQ3 | e5 vs bge-m3 | hit@512 | +1,23 | anlamlı, eşiğin altında |
+| RQ5 | e5 + bge-reranker-v2-m3 vs e5 | hit@512 | +3,52 | **önerilir** |
+| RQ4 | ctx-bm25-lemma vs bm25-lemma | hit@512 | +8,20 | **önerilir** |
+| RQ4 | C1 (bağlamlı hibrit + reranker) vs C0 | hit@512 | +0,43 | anlamlı, eşiğin altında |
+
+- **RQ1 parçalama:** Yapısal parçalama (struct-256/512) korpusun kendi parçalarıyla aynı düzeyde; hiçbir sabit
+  boyut onları geçmiyor. Büyük sabit parçalar zarar veriyor: fixed-1024 BM25'te −7,3, bge-m3'te −19,8 puan
+  (answer@512); bge-m3'te fixed-512 de −15,1. Uzun parça, cevabı 512 token bütçesinin dışında bırakıyor.
+- **RQ2 sparse:** Türkçe biçimbilim önemli: lemma +4,4, stem +2,8 puan (hit@512). Hibrit (BM25 + bge-m3) ham
+  BM25'e göre +11,8 ile +13,7.
+- **RQ3 dense:** e5 ve bge-m3 başta; e5 farkı eşiğin altında (+1,2). Türkçe'ye özel modellerin üçü de bge-m3'ün
+  gerisinde (−5,6 ile −19,2). e5 tek başına, BM25-lemma ile hibritinden daha iyi (−3,0, zarar veriyor): güçlü bir
+  dense modele zayıf bir sparse eklemek hit@512'yi düşürüyor.
+- **RQ5 reranker:** bge-reranker-v2-m3 +3,5 (hit) ve +4,2 (answer); Türkçe ince ayarlı sürümü (seroe, bge)
+  aynı düzeyde (+3,3). İngilizce MiniLM (−15,1) ve Türkçe ince ayarlı Qwen3 reranker (−45,0) zarar veriyor.
+- **RQ4 contextual / late:** Bağlam BM25'e büyük katkı yapıyor (+8,2 hit, +3,0 answer), e5'e yapmıyor
+  (−0,1 hit, −1,9 answer). Reranker sonrası C1, C0'dan yalnızca +0,43 iyi: reranker bileşen farkının çoğunu
+  kapatıyor. late-e5 hit@512'yi artırıp (+2,9) answer@512'yi düşürüyor (−12,1); late-bge-m3 çöküyor (−45,2).
+  Dev'deki tablo testte aynen tekrarlandı.
+- **Seçilen hat:** `struct-256 + hybrid:bm25-lemma+e5 + bge-reranker-v2-m3` (C0) ve bağlamlı sürümü (C1),
+  hit@512 87,5 ve 88,0, answer@512 97,7 ve 97,5. Aradaki fark pratikte önemsiz; bağlam üretiminin maliyeti
+  (33.341 chunk için ~3,7 saat GPU) C1'i ancak sparse ağırlıklı bir hatta haklı çıkarır.
+
+**Faz 2 (500 soru, üreteç Qwen3-4B-AWQ, judge Qwen3-4B-Instruct-2507-FP8):**
+
+| Hat | Judge doğru % | B0'a göre | Karar |
+|---|---|---|---|
+| B0: fixed-512 + e5 | 50,6 | | |
+| P1: struct-256 + e5 + reranker | 55,0 | +4,4 | anlamlı değil (Holm p 0,067) |
+| P2: C0 | 56,2 | +5,6 | **önerilir** |
+| P3: C1 | 57,2 | +6,6 | **önerilir** |
+
+- P3 vs P2 +1,0, anlamlı değil. Retrieval tarafındaki sıralama uçtan uca doğrulukta da korunuyor, ama fark
+  retrieval metriklerinden küçük: 4B üreteç, iyi bağlamı her zaman doğru cevaba çeviremiyor. INTERPRETATION
+  sorularında tüm hatlar %35–38'de kalıyor; darboğaz orada üreteç.
+- **Judge güvenilirliği:** 100 elle etiketle uyum %87,0, Cohen's kappa 0,729; önceden kayıtlı %80 eşiğinin
+  üstünde. Judge, Alper'den biraz katı (toplam %58 vs %63 doğru); üreteçle aynı aileden olmasına rağmen kayırma
+  yönünde bir sapma görülmedi. Hat başına 25 etiket hatları sıralamak için yeterli değil.
+
+**Sınırlılıklar:** Tek korpus (D1, Wikipedia kaynaklı); D2 (mevzuat) M5b'de. Sorular otomatik üretilmiş
+RAGTurk soruları. Tek üreteç ve tek judge, ikisi de 4B; 8B judge 8 GB GPU'ya sığmadı. Faz 2 500 soruyla
+sınırlı. answer@512 yalnızca kısa cevaplı 1.275 soruda ölçülebiliyor.

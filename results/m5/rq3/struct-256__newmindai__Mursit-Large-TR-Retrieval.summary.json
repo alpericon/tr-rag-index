@@ -1,0 +1,65 @@
+{
+ "ALL": {
+  "n": 4463,
+  "hit": 73.47,
+  "span_recall": 65.16,
+  "ndcg10": 0.7328,
+  "mrr": 0.8781,
+  "n_answer": 1275,
+  "answer_in_context": 83.53,
+  "answer_in_context_single": 83.46,
+  "answer@1024": 87.61,
+  "answer@2048": 90.75,
+  "hit@1024": 84.54,
+  "hit@2048": 88.68
+ },
+ "FACTUAL": {
+  "n": 2372,
+  "hit": 77.61,
+  "span_recall": 68.31,
+  "ndcg10": 0.7201,
+  "mrr": 0.8167,
+  "n_answer": 1273,
+  "answer_in_context": 83.58,
+  "answer_in_context_single": 83.52,
+  "answer@1024": 87.67,
+  "answer@2048": 90.81,
+  "hit@1024": 84.57,
+  "hit@2048": 87.82
+ },
+ "INTERPRETATION": {
+  "n": 2091,
+  "hit": 68.77,
+  "span_recall": 61.59,
+  "ndcg10": 0.7473,
+  "mrr": 0.9477,
+  "n_answer": 2,
+  "answer_in_context": 50.0,
+  "answer_in_context_single": 50.0,
+  "answer@1024": 50.0,
+  "answer@2048": 50.0,
+  "hit@1024": 84.51,
+  "hit@2048": 89.67
+ },
+ "meta": {
+  "rq": "rq3",
+  "chunking": "struct-256",
+  "retriever": "newmindai/Mursit-Large-TR-Retrieval",
+  "n_chunks": 33341,
+  "seconds": 40.7,
+  "mean_chunk_tokens": 135.2,
+  "limit": 0,
+  "model": {
+   "dtype": "torch.bfloat16",
+   "max_seq_length": 2048,
+   "tokenizer_max": 2048,
+   "prompts": {
+    "query": "",
+    "document": ""
+   },
+   "default_prompt_name": null
+  },
+  "n_truncated": 0,
+  "index_seconds": 2.0
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "commit": "9ce511812feaae062c747f5a7eec3ad5874191ce",
+ "plan_sha256": "ff0469a4e67e74e95dd29f61f90a19d933daf9cec3be3bc128c237f42977140f",
+ "inputs": {
+  "contexts_full.jsonl": "2d84b5f24da36923e1161bfaf51455ab4e0db8b2092811989ce30bc7582d908b",
+  "contexts_full.jsonl.meta.json": "afa6058760730e4d4e63982b9c42548279df399dd9b25bfc80f185dbf99fce3a"
+ },
+ "opened_at": "2026-11-26T16:04:13+00:00",
+ "approved_commits": []
+}
