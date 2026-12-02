@@ -30,7 +30,16 @@ KEY_CLAIMS = [
     (r"ms-marco-MiniLM-L12-v2`[^.]*Δ -15,06", r"\| e5 → ms-marco-MiniLM-L12-v2 \| e5 \| 4463 \| \d+ \| \d+ \| -15\.06"),
     (r"C1, C0'ı yalnızca \+0,43", r"\| hybrid\(ctx-bm25-lemma, ctx-e5\) → bge-reranker-v2-m3 \| hybrid\(bm25-lemma, e5\) → "
                                   r"bge-reranker-v2-m3 \| 4463 \| \d+ \| \d+ \| \+0\.43"),
+    (r"lemmaları üzerinde çalıştırmak hit@512'yi \+4,37", r"\| bm25-lemma \| bm25-raw \| 4463 \| \d+ \| \d+ \| \+4\.37"),
+    (r"Snowball kökleri\s+de işe yarıyor \(\+2,82\)", r"\| bm25-stem \| bm25-raw \| 4463 \| \d+ \| \d+ \| \+2\.82"),
+    (r"bge-m3'ü \+1,23", r"\| e5 \| bge-m3 \| 4463 \| \d+ \| \d+ \| \+1\.23"),
+    (r"hit@512'de Δ -45,15,", r"\| late-bge-m3 \| bge-m3 \| 4463 \| \d+ \| \d+ \| -45\.15"),
+    (r"answer@512'de Δ -57,18", r"\| late-bge-m3 \| bge-m3 \| 1275 \| \d+ \| \d+ \| -57\.18"),
+    (r"Uyum %87,0, Cohen kappası\s+0,729", r"hand labels on 87\.0% \(Cohen's kappa 0\.729\)"),
 ]
+# A dot followed by one or two digits is an English decimal: in Turkish it would be 56,2, and TR_NUM skips it.
+EN_DECIMAL = re.compile(r"(?<![\w.])\d+\.\d{1,2}(?![\d\w])")
+CODE = re.compile(r"`[^`]*`")
 
 
 def _values(pattern, text, thousands, decimal):
@@ -70,6 +79,16 @@ def test_sign_must_match():
     assert missing_numbers("Δ +19,84", "Δ -19.84") == [("+", 19.84)]
     assert missing_numbers("Δ -19,84 ve 19,84 puan", "Δ -19.84") == []
     assert missing_numbers("%87", "87.0%") == []
+
+
+def test_english_decimals_are_flagged():
+    assert EN_DECIMAL.findall("%99.9, Δ -99.99 ve 1.5 puan") == ["99.9", "99.99", "1.5"]
+    assert EN_DECIMAL.findall("4.463 soru, 1.024 token, %56,2, Qwen3-4B") == []
+
+
+def test_no_english_decimals_in_blog():
+    body = CODE.sub("", LINK.sub("]()", BLOG.read_text(encoding="utf-8")))
+    assert not EN_DECIMAL.findall(body), "use a decimal comma in docs/blog.md"
 
 
 def test_blog_exists():
