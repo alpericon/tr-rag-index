@@ -11,7 +11,8 @@ import json
 import re
 from pathlib import Path
 
-from trrag.m5 import FAMILIES, PRIMARY
+from trrag.m5 import BGE_RR, E5, FAMILIES, PRIMARY, RQ1_CANDIDATES, S256
+from trrag.retrieval.rerank import config_name
 
 RQ_DIRS = ("rq1", "rq2", "rq3", "rq5", "rq4-ctx", "rq4-late", "rq4-pipeline")
 METRIC = {"hit@512": "hit", "answer@512": "answer_in_context"}
@@ -293,3 +294,30 @@ def values(res: dict) -> dict[str, str]:
         v[f"table.phase2.{slug}"] = paired_md(rows)
     v.update({k: resolve(res, spec) for k, spec in SCALARS.items()})
     return v
+
+
+# ---------------------------------------------------------------- figure data (PLAN-M6 T3)
+
+
+def fig_primary(res: dict) -> list[tuple[str, float, tuple[float, float], str]]:
+    """(question, Δ, 95% CI, decision) of the seven primary claims."""
+    return [(PRIMARY_NAME[fam], r["diff"], r["ci"], LABEL_EN[r["label"]]) for fam, r in primary(res)]
+
+
+def fig_rq1(res: dict) -> dict[str, list[tuple[str, float]]]:
+    """answer@512 by chunking (the RAGTurk chunker first), per retriever."""
+    return {ret: [(c, res["summaries"][("rq1", c, ret)]["ALL"]["answer_in_context"])
+                  for c in ("ragturk", *RQ1_CANDIDATES)] for ret in ("bm25-raw", "bge-m3")}
+
+
+def fig_pipelines(res: dict) -> list[tuple[str, float]]:
+    """hit@512 from dense alone to the full pipelines: e5, e5 + reranker, then the RQ4 pipelines."""
+    keys = [("rq5", S256, E5), ("rq5", S256, config_name(E5, BGE_RR))]
+    keys += [k for k in res["summaries"] if k[0] == "rq4-pipeline"]
+    return [(short(k[2]), res["summaries"][k]["ALL"]["hit"]) for k in keys]
+
+
+def fig_phase2(res: dict) -> list[tuple[str, float, float]]:
+    """(pipeline, judge accuracy on FACTUAL, on INTERPRETATION)."""
+    return [(p, float(resolve(res, ("phase2", p, "fact"))), float(resolve(res, ("phase2", p, "interp"))))
+            for p in res["phase2"]["pipelines"]]
