@@ -1,6 +1,6 @@
 # M6 planı: D1 raporu, README ve sayı kontrolü
 
-**Durum: ONAYLANDI 2026-12-02.** Tasarım: [docs/design.md](docs/design.md) §7 M6.
+**Durum: TAMAMLANDI 2026-12-02** (onay ve uygulama aynı gün). Tasarım: [docs/design.md](docs/design.md) §7 M6.
 Önceki aşama: [PLAN-M5.md](PLAN-M5.md); sonuçlar `results/m5_test_d1.md`, `results/m5_phase2.md`.
 
 ## Neden
@@ -121,3 +121,34 @@ Kod (T1–T3) ~3–4 saat; metin (T4–T5) ~3 saat; review ve düzeltmeler ~1–
   +2 puan ve p < 0,05, %20/%80 ayırım, 512 token bütçe, 8 GB GPU, 4B modeller, tarih) metinde elle yazılı; bunlar
   sonuç dosyalarından gelmiyor. Judge ayrıştırıcısının yanlış saydığı "kısmen doğru" çıktılarının sayısı sonuç
   dosyalarında olmadığı için rapora sayı olarak girmedi, PLAN-M5'e link verildi.
+- **T3:** Hat grafiği çubuk yerine nokta grafiği oldu (eksen sıfırdan başlamıyordu, çubuklar farkı büyütüyordu).
+  Satırlar C0–C3 sırasında ve adlarıyla; ana iddia grafiğinde her satır metriğini taşıyor.
+- **T6 son review (REJECT → düzeltildi):** Koşu tablolarının satır sırası platforma bağlıydı (Windows yolları
+  büyük/küçük harf duyarsız sıralanıyor). `--check` WSL'de geçip Windows'ta düşüyordu. Özet dosyaları artık ad
+  dizgisine göre sıralanıyor; iki platformda da kontrol geçiyor.
+- **TDD notu:** `452b785` (T4 ikinci review turu, metin) test sabitlemesini ve metni aynı commit'e koydu. T5
+  yalnızca belge; README bloğu mevcut `--check` testiyle kapsanıyor. T5 ayrı review'dan geçmedi, T6 son review'ı
+  onu da kapsadı.
+
+## Sonuç
+
+- **Çıktılar:** `docs/report.md` (İngilizce, 8 bölüm, 4 grafik), README'nin üretilen bulgu bloğu,
+  `docs/figures/*.png`, `docs/design.md` §7 ve §9'da D2 notu.
+- **Sayı kontrolü (tasarımın M6 kriteri):**
+  - Raporun ve README bloğunun her sonuç sayısı `src/trrag/report.py` üzerinden sonuç dosyalarından geliyor.
+  - `scripts/build_report.py --check` ve `test_committed_report_and_readme_are_current` farkı yakalıyor.
+  - Şablonda kullanılmayan bir değer ya da değeri olmayan bir yer tutucu hata veriyor.
+  - Eşleştirilmiş tabloların bootstrap'a bağlı olmayan sütunları jsonl'den, Faz 2 özeti ve etiket uyumu ham
+    dosyalardan testte yeniden hesaplanıyor.
+- **Review'lar:**
+  - T1: APPROVE.
+  - T2: APPROVE.
+  - T3: APPROVE.
+  - T4: REJECT; iki düzeltme turundan sonra APPROVE. Asıl bulgu, late chunking'in etiketine aykırı bir "kullanmayın"
+    cümlesiydi.
+  - T6 son review: REJECT (platform sırası); düzeltildi, iki platformda doğrulandı.
+- **Testler:** 224 geçiyor (WSL); rapor testleri Windows'ta da geçiyor. Sonuç dosyalarına dokunulmadı
+  (`git diff main..m6 -- results/` boş), test koruması gerektiren hiçbir şey çalıştırılmadı.
+- **Açık kalanlar:** Blog yazısı (ayrı adım), D2 (M1, M5b) bekletiliyor. Rapordaki iki cümle ("C0 ve C1 tabana
+  göre önerilir, birbirinden anlamlı farklı değil") etiketlerden üretilmiyor, elle yazılı; sonuçlar donmuş olduğu
+  için kabul edildi.
