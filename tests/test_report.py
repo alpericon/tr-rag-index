@@ -224,3 +224,25 @@ def test_fig_primary_labels_carry_the_metric(res):
 
 def test_fig_phase2(res):
     assert R.fig_phase2(res) == [("B0", 66.0, 35.2), ("P1", 74.4, 35.6), ("P2", 75.2, 37.2), ("P3", 76.4, 38.0)]
+
+
+# ---------------------------------------------------------------- values the report text cites (PLAN-M6 T4)
+
+
+def test_phase2_paired_values(res):
+    assert R.resolve(res, ("phase2_paired", "p1-p3-vs-b0", "P3", "B0", "diff")) == "+6.60"
+    assert R.resolve(res, ("phase2_paired", "p1-p3-vs-b0", "P1", "B0", "p_holm")) == "0.0672"
+    assert R.resolve(res, ("phase2_paired", "p3-vs-p2", "P3", "P2", "label")) == "not significant"
+
+
+def test_context_hours_and_label_totals(res):
+    ctx = json.loads((ROOT / "results" / "m5" / "contexts.json").read_text(encoding="utf-8"))
+    assert R.resolve(res, ("meta", "ctx_hours")) == f"{ctx['seconds'] / 3600:.1f}" == "3.7"
+    assert R.resolve(res, ("meta", "n_contexts")) == f"{ctx['n']:,}"
+    assert R.resolve(res, ("meta", "labels_human_pct")) == "63.0"
+    assert R.resolve(res, ("meta", "labels_judge_pct")) == "58.0"
+
+
+def test_every_scalar_names_a_real_row(res):
+    for key, spec in R.SCALARS.items():
+        assert R.resolve(res, spec), key
