@@ -26,6 +26,12 @@ def test_render_refuses_an_unused_key():
         R.render("{{x}}", {"x": "1", "y": "2"})
 
 
+@pytest.mark.parametrize("bad", ["{{}}", "{{x}", "{{ x", "x}}"])
+def test_render_refuses_malformed_placeholders(bad):
+    with pytest.raises(ValueError, match="malformed"):
+        R.render(bad, {})
+
+
 def test_number_formats():
     assert R.signed(4.371) == "+4.37"
     assert R.signed(-0.111) == "-0.11"
@@ -38,6 +44,7 @@ def test_short_names():
     assert R.short("intfloat/multilingual-e5-large+rerank:BAAI/bge-reranker-v2-m3") == "e5 → bge-reranker-v2-m3"
     assert R.short("hybrid:bm25-lemma+e5") == "hybrid(bm25-lemma, e5)"
     assert R.short(RERANK_CTX) == "hybrid(ctx-bm25-lemma, ctx-e5) → bge-reranker-v2-m3 (reads the context)"
+    assert R.short("e5+rerank:cross-encoder/ms-marco-MiniLM-L12-v2") == "e5 → ms-marco-MiniLM-L12-v2"
     assert R.short("struct-256 / bm25-raw") == "struct-256 / bm25-raw"
 
 
@@ -128,10 +135,13 @@ def _bootstrap_free(row):
 def test_paired_tables_match_the_records(res):
     """Every paired column that does not depend on the bootstrap, recomputed from the jsonl records."""
     records = _records(ROOT / "results" / "m5")
+    assert set(res["paired"]) == {(n, m) for n, f in FAMILIES.items() for m in f["metrics"]}
     for name, fam in FAMILIES.items():
         for metric in fam["metrics"]:
-            got = family_rows(records, fam, metric, n_boot=1)
-            assert [_bootstrap_free(r) for r in got] == [_bootstrap_free(r) for r in res["paired"][(name, metric)]]
+            got = [(R.display(r["candidate"]), R.display(r["reference"]), *_bootstrap_free(r))
+                   for r in family_rows(records, fam, metric, n_boot=1)]
+            want = [(r["candidate"], r["reference"], *_bootstrap_free(r)) for r in res["paired"][(name, metric)]]
+            assert got == want
 
 
 def test_phase2_matches_the_raw_files(res):
@@ -151,11 +161,16 @@ def test_phase2_matches_the_raw_files(res):
         assert R.resolve(res, ("phase2", p, "judge")) == f"{s['ALL']['judge']:.1f}"
         assert R.resolve(res, ("phase2", p, "fact")) == f"{s['FACTUAL']['judge']:.1f}"
         assert R.resolve(res, ("phase2", p, "interp")) == f"{s['INTERPRETATION']['judge']:.1f}"
+        row = res["phase2"]["pipelines"][p]
+        assert row["contains (eligible)"] == f"{s['ALL']['contains']} ({s['ALL']['n_eligible']})"
+        assert float(row["not found"]) == s["ALL"]["not_found"]
+    assert res["phase2"]["n_questions"] == len(qinfo)
     fams = {"p1-p3-vs-b0": [("P1", "B0"), ("P2", "B0"), ("P3", "B0")], "p3-vs-p2": [("P3", "P2")]}
     for slug, pairs in fams.items():
         got = family_rows(records, {"pairs": [(("phase2", "", a), ("phase2", "", b)) for a, b in pairs]}, "judge",
                           n_boot=1)
-        assert [_bootstrap_free(r) for r in got] == [_bootstrap_free(r) for r in res["phase2"]["paired"][slug]]
+        assert [(r["candidate"][2], r["reference"][2], *_bootstrap_free(r)) for r in got] == [
+            (r["candidate"], r["reference"], *_bootstrap_free(r)) for r in res["phase2"]["paired"][slug]]
     key = json.loads((d / "label_key.json").read_text(encoding="utf-8"))
     human = read_labels((d / "labels.csv").read_text(encoding="utf-8-sig"))
     ids = sorted(human)
@@ -163,3 +178,9 @@ def test_phase2_matches_the_raw_files(res):
     h = [human[i] for i in ids]
     assert R.resolve(res, ("meta", "agreement")) == f"{100 * sum(x == y for x, y in zip(j, h)) / len(ids):.1f}"
     assert R.resolve(res, ("meta", "kappa")) == f"{cohen_kappa(j, h):.3f}"
+    assert res["phase2"]["n_labels"] == len(ids)
+    for row in res["phase2"]["labels"]:
+        sel = [n for n, i in enumerate(ids) if key[i][0] == row["Pipeline"]]
+        assert int(row["n"]) == len(sel)
+        assert row["human-correct %"] == f"{100 * sum(h[n] for n in sel) / len(sel):.1f}"
+        assert row["judge-correct %"] == f"{100 * sum(j[n] for n in sel) / len(sel):.1f}"
