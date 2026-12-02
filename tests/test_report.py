@@ -184,3 +184,32 @@ def test_phase2_matches_the_raw_files(res):
         assert int(row["n"]) == len(sel)
         assert row["human-correct %"] == f"{100 * sum(h[n] for n in sel) / len(sel):.1f}"
         assert row["judge-correct %"] == f"{100 * sum(j[n] for n in sel) / len(sel):.1f}"
+
+
+# ---------------------------------------------------------------- figure data (PLAN-M6 T3)
+
+
+def test_fig_primary(res):
+    rows = R.fig_primary(res)
+    assert [r[0] for r in rows] == [R.PRIMARY_NAME[f] for f, _ in PRIMARY]
+    assert ("RQ2 sparse", 4.37, (3.36, 5.4), "recommended") in rows
+
+
+def test_fig_rq1(res):
+    data = R.fig_rq1(res)
+    assert list(data) == ["bm25-raw", "bge-m3"]
+    for retriever, points in data.items():
+        assert [c for c, _ in points] == ["ragturk", *R.RQ1_CANDIDATES]
+        for c, v in points:
+            assert v == res["summaries"][("rq1", c, retriever)]["ALL"]["answer_in_context"]
+
+
+def test_fig_pipelines(res):
+    rows = dict(R.fig_pipelines(res))
+    assert rows["e5"] == res["summaries"][("rq5", "struct-256", "intfloat/multilingual-e5-large")]["ALL"]["hit"]
+    assert rows[R.short(C0)] == 87.54
+    assert len(rows) == 7
+
+
+def test_fig_phase2(res):
+    assert R.fig_phase2(res) == [("B0", 66.0, 35.2), ("P1", 74.4, 35.6), ("P2", 75.2, 37.2), ("P3", 76.4, 38.0)]
