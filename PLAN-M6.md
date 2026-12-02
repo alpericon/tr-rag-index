@@ -107,3 +107,11 @@ Blog yazısı, D2 / M1 / M5b, yeni deneyler ya da ek model, HF'te veri yayını,
 ## Tahmini süre
 
 Kod (T1–T3) ~3–4 saat; metin (T4–T5) ~3 saat; review ve düzeltmeler ~1–2 saat. GPU gerekmez.
+
+## Sapmalar
+
+- **T1, eşleştirilmiş tablolar okunur, yeniden hesaplanmaz.** M5'in bootstrap'ı saf Python; tüm aile tablolarını
+  jsonl'den yeniden hesaplamak ~yarım saat sürer, `--check` testi için fazla. `src/trrag/report.py` bu tabloları
+  M5'in kendi çıktısından (`results/m5_test_d1.md`, `results/m5_phase2.md`) okur. `tests/test_report.py`,
+  bootstrap'a bağlı olmayan her sütunu (n, wins, losses, Δ, p, Holm p, karar) `family_rows` ile jsonl'den, Faz 2
+  özetini ve elle etiket uyumunu ham dosyalardan yeniden hesaplayıp okunanla karşılaştırır.
